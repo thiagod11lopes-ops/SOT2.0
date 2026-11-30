@@ -65,7 +65,13 @@ function dateKey(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-type DayMeta = { day: number; date: Date; isWeekend: boolean };
+type DayMeta = {
+  day: number;
+  date: Date;
+  isWeekend: boolean;
+  year: number;
+  monthIndex: number;
+};
 
 function buildMonthDays(year: number, monthIndex: number): DayMeta[] {
   const last = new Date(year, monthIndex + 1, 0).getDate();
@@ -73,9 +79,25 @@ function buildMonthDays(year: number, monthIndex: number): DayMeta[] {
   for (let day = 1; day <= last; day++) {
     const date = new Date(year, monthIndex, day);
     const wd = date.getDay();
-    out.push({ day, date, isWeekend: wd === 0 || wd === 6 });
+    out.push({ day, date, isWeekend: wd === 0 || wd === 6, year, monthIndex });
+  }
+  // Dezembro: coluna 1/jan do ano seguinte à direita do dia 31.
+  if (monthIndex === 11) {
+    const date = new Date(year + 1, 0, 1);
+    const wd = date.getDay();
+    out.push({
+      day: 1,
+      date,
+      isWeekend: wd === 0 || wd === 6,
+      year: year + 1,
+      monthIndex: 0,
+    });
   }
   return out;
+}
+
+function dateKeyOfDay(d: DayMeta): string {
+  return dateKey(d.year, d.monthIndex, d.day);
 }
 
 function letraDiaSemana(date: Date): string {
@@ -132,10 +154,11 @@ function listDiasSemMarcacaoSingleRow(
   prevDays: DayMeta[],
 ): number[] {
   const out: number[] = [];
-  for (const { day } of prevDays) {
-    const dk = dateKey(prevYear, prevMonthIndex, day);
+  for (const dm of prevDays) {
+    if (dm.year !== prevYear || dm.monthIndex !== prevMonthIndex) continue;
+    const dk = dateKeyOfDay(dm);
     const raw = snapshot.cells[rowId]?.[dk] ?? "";
-    if (!cellContainsWorkToken(raw)) out.push(day);
+    if (!cellContainsWorkToken(raw)) out.push(dm.day);
   }
   return out;
 }
@@ -171,9 +194,10 @@ function tallyDayCellTokens(
   const feriasPeriods = lookupFeriasPeriodsForMotorista(feriasForMonth, motoristaDisplay);
   let s = 0;
   let ro = 0;
-  for (const { day } of days) {
-    if (isDayInFeriasPeriods(year, monthIndex, day, feriasPeriods)) continue;
-    const dk = dateKey(year, monthIndex, day);
+  for (const dm of days) {
+    if (dm.year !== year || dm.monthIndex !== monthIndex) continue;
+    if (isDayInFeriasPeriods(dm.year, dm.monthIndex, dm.day, feriasPeriods)) continue;
+    const dk = dateKeyOfDay(dm);
     const raw = (rowCells[dk] ?? "").trim();
     if (!raw) continue;
     const tokens = raw
@@ -436,8 +460,12 @@ export function downloadDetalheServicoMotoristaPdf(params: DetalheServicoMotoris
     prevParsed ? buildMonthDays(prevParsed.year, prevParsed.monthIndex) : [];
 
   const headRow: string[] = ["Motorista"];
-  for (const { day, date } of days) {
-    headRow.push(`${letraDiaSemana(date)}\n${day}`);
+  for (const dm of days) {
+    const label =
+      dm.monthIndex !== monthIndex
+        ? `${letraDiaSemana(dm.date)}\n${dm.day}\njan`
+        : `${letraDiaSemana(dm.date)}\n${dm.day}`;
+    headRow.push(label);
   }
   if (tableEditable) {
     for (const { titulo } of COLUNAS_EXTRAS_EDICAO) {
@@ -475,16 +503,20 @@ export function downloadDetalheServicoMotoristaPdf(params: DetalheServicoMotoris
       );
       const cells: string[] = [motoristaVal.trim() || "—"];
       const rowIndex = body1.length;
-      const lastCalendarDay = days[days.length - 1]?.day ?? 31;
-      for (const { day } of days) {
-        const dk = dateKey(year, monthIndex, day);
-        const run = getAusenciaRunForDay(year, monthIndex, day, lastCalendarDay, motorFerias);
+      const lastCalendarDay = new Date(year, monthIndex + 1, 0).getDate();
+      days.forEach((dm, dayIdx) => {
+        const dk = dateKeyOfDay(dm);
+        const ausenciaLast =
+          dm.year === year && dm.monthIndex === monthIndex
+            ? lastCalendarDay
+            : new Date(dm.year, dm.monthIndex + 1, 0).getDate();
+        const run = getAusenciaRunForDay(dm.year, dm.monthIndex, dm.day, ausenciaLast, motorFerias);
+        const colIndex = dayIdx + 1; // coluna 0 = Motorista
         if (!run) {
           const rawCell = stripCrossedPrefixForDisplay(rowCells[dk] ?? "");
           cells.push((showRoTokens ? rawCell : stripRoTokens(rawCell)).trim() || "");
-          continue;
+          return;
         }
-        const colIndex = day;
         feriasCellMap[`${rowIndex}:${colIndex}`] = {
           isFerias: true,
           isMiddle: run.isLabelDay,
@@ -493,7 +525,7 @@ export function downloadDetalheServicoMotoristaPdf(params: DetalheServicoMotoris
           label: run.label,
         };
         cells.push(run.isLabelDay ? run.label : "");
-      }
+      });
       if (tableEditable) {
         for (const { key: cellKey } of COLUNAS_EXTRAS_EDICAO) {
           let v = rowCells[cellKey] ?? "";
@@ -654,7 +686,7 @@ export function downloadDetalheServicoMotoristaPdf(params: DetalheServicoMotoris
           data.cell.styles.fillColor = cg[KEY_MOTORISTA] ? BG_NEUTRAL_200 : BG_WHITE;
         } else if (colIdx <= days.length) {
           const dm = days[colIdx - 1]!;
-          const dk = dateKey(year, monthIndex, dm.day);
+          const dk = dateKeyOfDay(dm);
           const grayCol = !!(cg[dk] || dm.isWeekend);
           data.cell.styles.fillColor = grayCol ? BG_NEUTRAL_200 : BG_WHITE;
         } else if (tableEditable) {
@@ -686,7 +718,7 @@ export function downloadDetalheServicoMotoristaPdf(params: DetalheServicoMotoris
           }
           data.cell.styles.halign = "center";
           const dm = days[colIdx - 1]!;
-          const dk = dateKey(year, monthIndex, dm.day);
+          const dk = dateKeyOfDay(dm);
           const grayCol = !!(cg[dk] || dm.isWeekend);
           data.cell.styles.fillColor = grayCol ? BG_NEUTRAL_200 : BG_WHITE;
         } else if (tableEditable) {
@@ -785,7 +817,7 @@ export function downloadDetalheServicoMotoristaPortraitPdf(args: {
   const { year, monthIndex } = parsed;
   const days = buildMonthDays(year, monthIndex);
   const weekendDateKeys = new Set(
-    days.filter((d) => d.isWeekend).map((d) => dateKey(year, monthIndex, d.day)),
+    days.filter((d) => d.isWeekend).map((d) => dateKeyOfDay(d)),
   );
 
   const doc = new jsPDF({

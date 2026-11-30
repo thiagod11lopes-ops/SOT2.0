@@ -44,7 +44,23 @@ type DayMeta = {
   day: number;
   date: Date;
   isWeekend: boolean;
+  /** Ano civil da coluna (pode ser o mês seguinte em dezembro → 1/jan). */
+  year: number;
+  /** Mês 0–11 da coluna. */
+  monthIndex: number;
 };
+
+function dateKey(year: number, monthIndex: number, day: number): string {
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function dateKeyOf(d: DayMeta): string {
+  return dateKey(d.year, d.monthIndex, d.day);
+}
+
+function monthKeyOf(d: DayMeta): string {
+  return `${d.year}-${String(d.monthIndex + 1).padStart(2, "0")}`;
+}
 
 function letraDiaSemana(date: Date): string {
   const nome = date.toLocaleDateString("pt-PT", { weekday: "long" });
@@ -105,6 +121,20 @@ function buildMonthDays(year: number, monthIndex: number): DayMeta[] {
       day,
       date,
       isWeekend: wd === 0 || wd === 6,
+      year,
+      monthIndex,
+    });
+  }
+  // Dezembro: 1 de janeiro do ano seguinte à direita do dia 31.
+  if (monthIndex === 11) {
+    const date = new Date(year + 1, 0, 1);
+    const wd = date.getDay();
+    out.push({
+      day: 1,
+      date,
+      isWeekend: wd === 0 || wd === 6,
+      year: year + 1,
+      monthIndex: 0,
     });
   }
   return out;
@@ -115,10 +145,6 @@ function newRowId(): string {
     return crypto.randomUUID();
   }
   return `row-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-function dateKey(year: number, monthIndex: number, day: number): string {
-  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 const KEY_MOTORISTA = "motorista";
@@ -197,10 +223,11 @@ function listDiasSemMarcacaoSingleRow(
   prevDays: DayMeta[],
 ): number[] {
   const out: number[] = [];
-  for (const { day } of prevDays) {
-    const dk = dateKey(prevYear, prevMonthIndex, day);
+  for (const dm of prevDays) {
+    if (dm.year !== prevYear || dm.monthIndex !== prevMonthIndex) continue;
+    const dk = dateKeyOf(dm);
     const raw = snapshot.cells[rowId]?.[dk] ?? "";
-    if (!cellContainsWorkToken(raw)) out.push(day);
+    if (!cellContainsWorkToken(raw)) out.push(dm.day);
   }
   return out;
 }
@@ -268,9 +295,9 @@ function derivePortraitRowsFromSheet(args: {
   year: number;
   monthIndex: number;
 }): Array<{ day: number; dateKey: string; motorista1: string; motorista2: string; retem: string }> {
-  const { monthRows, sheet, days, year, monthIndex } = args;
-  return days.map(({ day }) => {
-    const dk = dateKey(year, monthIndex, day);
+  const { monthRows, sheet, days } = args;
+  return days.map((dm) => {
+    const dk = dateKeyOf(dm);
     const persisted = monthRows?.[dk];
     const seen = new Set<string>();
     const fromServico: string[] = [];
@@ -286,7 +313,7 @@ function derivePortraitRowsFromSheet(args: {
       if (fromServico.length >= 2) break;
     }
     return {
-      day,
+      day: dm.day,
       dateKey: dk,
       // Motorista 1/2 no retrato espelham sempre a escala do modo paisagem.
       motorista1: fromServico[0] ?? "",
@@ -308,9 +335,11 @@ function tallyDayCellTokens(
   const feriasPeriods = lookupFeriasPeriodsForMotorista(feriasForMonth, motoristaDisplay);
   let s = 0;
   let ro = 0;
-  for (const { day } of days) {
-    if (isDayInAusenciaPeriods(year, monthIndex, day, feriasPeriods)) continue;
-    const dk = dateKey(year, monthIndex, day);
+  for (const dm of days) {
+    // Contagem do mês da grelha: ignora a coluna overflow 1/jan em dezembro.
+    if (dm.year !== year || dm.monthIndex !== monthIndex) continue;
+    if (isDayInAusenciaPeriods(dm.year, dm.monthIndex, dm.day, feriasPeriods)) continue;
+    const dk = dateKeyOf(dm);
     const raw = (rowCells[dk] ?? "").trim();
     if (!raw) continue;
     const tokens = parseDayCellTokens(raw).filter((t) => !t.crossed).map((t) => t.token);
@@ -410,20 +439,22 @@ function findLastWorkedDateInMonthByMotorista(
 ): Date | null {
   if (!snapshot || !motorista.trim()) return null;
   const motoristaNorm = normalizeMotoristaName(motorista);
-  let lastDay: number | null = null;
-
+  let lastDate: Date | null = null;
   for (const rowId of snapshot.rows) {
     const nomeLinha = normalizeMotoristaName(snapshot.cells[rowId]?.[KEY_MOTORISTA] ?? "");
     if (!nomeLinha || nomeLinha !== motoristaNorm) continue;
-    for (const { day } of monthDays) {
-      const dk = dateKey(year, monthIndex, day);
+    for (const dm of monthDays) {
+      if (dm.year !== year || dm.monthIndex !== monthIndex) continue;
+      const dk = dateKeyOf(dm);
       if (!cellContainsWorkToken(snapshot.cells[rowId]?.[dk] ?? "")) continue;
-      if (lastDay === null || day > lastDay) lastDay = day;
+      const d = new Date(dm.year, dm.monthIndex, dm.day);
+      d.setHours(0, 0, 0, 0);
+      if (!lastDate || d > lastDate) lastDate = d;
     }
   }
 
-  if (lastDay === null) return null;
-  return new Date(year, monthIndex, lastDay);
+  if (lastDate === null) return null;
+  return lastDate;
 }
 
 function listDiasSemMarcacaoByMotoristaNoMes(
@@ -441,10 +472,11 @@ function listDiasSemMarcacaoByMotoristaNoMes(
   );
   if (matchingRows.length === 0) return [];
   const out: number[] = [];
-  for (const { day } of monthDays) {
-    const dk = dateKey(year, monthIndex, day);
+  for (const dm of monthDays) {
+    if (dm.year !== year || dm.monthIndex !== monthIndex) continue;
+    const dk = dateKeyOf(dm);
     const hasWorkInAnyRow = matchingRows.some((rowId) => cellContainsWorkToken(snapshot.cells[rowId]?.[dk] ?? ""));
-    if (!hasWorkInAnyRow) out.push(day);
+    if (!hasWorkInAnyRow) out.push(dm.day);
   }
   return out;
 }
@@ -477,9 +509,9 @@ function buildIntervaloMinimoViolationsMap(args: {
     if (!ultimoServicoMesAnterior) continue;
     const dataMinimaPermitida = addDays(ultimoServicoMesAnterior, 3);
 
-    for (const { day } of days) {
-      const dk = dateKey(year, monthIndex, day);
-      const dataCandidata = new Date(year, monthIndex, day);
+    for (const dm of days) {
+      const dk = dateKeyOf(dm);
+      const dataCandidata = new Date(dm.year, dm.monthIndex, dm.day);
       dataCandidata.setHours(0, 0, 0, 0);
       if (dataCandidata < dataMinimaPermitida) {
         out[`${rowId}__${dk}`] = true;
@@ -496,16 +528,22 @@ function buildServicosInvalidosPorDiaMap(args: {
   monthIndex: number;
   days: DayMeta[];
   feriasForMonth: Record<string, DetalheServicoFeriasPeriodo[]>;
+  feriasByMonth?: Record<string, Record<string, DetalheServicoFeriasPeriodo[]>>;
 }): Record<string, boolean> {
-  const { sheet, year, monthIndex, days, feriasForMonth } = args;
+  const { sheet, days, feriasForMonth, feriasByMonth } = args;
   const out: Record<string, boolean> = {};
-  for (const { day } of days) {
-    const dk = dateKey(year, monthIndex, day);
+  for (const dm of days) {
+    const dk = dateKeyOf(dm);
+    const mk = monthKeyOf(dm);
+    const feriasMap =
+      feriasByMonth && mk !== `${args.year}-${String(args.monthIndex + 1).padStart(2, "0")}`
+        ? (feriasByMonth[mk] ?? {})
+        : feriasForMonth;
     let sCount = 0;
     for (const rowId of sheet.rows) {
       const motor = (sheet.cells[rowId]?.[KEY_MOTORISTA] ?? "").trim();
-      const periods = lookupFeriasPeriodsForMotorista(feriasForMonth, motor);
-      if (isDayInFeriasPeriods(year, monthIndex, day, periods)) continue;
+      const periods = lookupFeriasPeriodsForMotorista(feriasMap, motor);
+      if (isDayInFeriasPeriods(dm.year, dm.monthIndex, dm.day, periods)) continue;
       const raw = sheet.cells[rowId]?.[dk] ?? "";
       if (cellContainsServicoToken(raw)) sCount += 1;
     }
@@ -657,12 +695,12 @@ export function DetalheServicoSheet() {
   }, [sheetLive.rows, sheetLive.cells, feriasForMonth]);
   const weekendDateKeys = useMemo(() => {
     const set = new Set<string>();
-    for (const { day, isWeekend } of days) {
-      if (!isWeekend) continue;
-      set.add(dateKey(year, monthIndex, day));
+    for (const dm of days) {
+      if (!dm.isWeekend) continue;
+      set.add(dateKeyOf(dm));
     }
     return set;
-  }, [days, year, monthIndex]);
+  }, [days]);
 
   const prevMonthKey = useMemo(() => getPreviousMonthKey(monthYear), [monthYear]);
   const prevMonthKeyRef = useRef(prevMonthKey);
@@ -1163,13 +1201,14 @@ export function DetalheServicoSheet() {
   }, []);
 
   const handleDayCellChange = useCallback(
-    (rowId: string, key: string, day: number, value: string) => {
+    (rowId: string, key: string, dayMeta: DayMeta, value: string) => {
       const motoristaFerias = (sheetRef.current.cells[rowId]?.[KEY_MOTORISTA] ?? "").trim();
+      const feriasMonthKey = monthKeyOf(dayMeta);
       const feriasP = lookupFeriasPeriodsForMotorista(
-        bundleRef.current.feriasByMonth[monthYearRef.current],
+        bundleRef.current.feriasByMonth[feriasMonthKey] ?? {},
         motoristaFerias,
       );
-      if (isDayInFeriasPeriods(year, monthIndex, day, feriasP)) return;
+      if (isDayInFeriasPeriods(dayMeta.year, dayMeta.monthIndex, dayMeta.day, feriasP)) return;
 
       const prevValue = sheetRef.current.cells[rowId]?.[key] ?? "";
       const prevHasWork = cellContainsWorkToken(prevValue);
@@ -1197,7 +1236,7 @@ export function DetalheServicoSheet() {
         return;
       }
 
-      const dataTentativa = new Date(year, monthIndex, day);
+      const dataTentativa = new Date(dayMeta.year, dayMeta.monthIndex, dayMeta.day);
       dataTentativa.setHours(0, 0, 0, 0);
       const dataMinimaPermitida = addDays(ultimoServicoMesAnterior, 3);
       if (dataTentativa >= dataMinimaPermitida) {
@@ -1216,13 +1255,11 @@ export function DetalheServicoSheet() {
       });
     },
     [
-      monthIndex,
       prevDays,
       prevMonthParsed.year,
       prevMonthParsed.monthIndex,
       prevMonthSheet,
       setCellValue,
-      year,
     ],
   );
 
@@ -1518,7 +1555,8 @@ export function DetalheServicoSheet() {
     [sheetLive, prevMonthSheet, year, monthIndex, days, prevMonthParsed.year, prevMonthParsed.monthIndex, prevDays],
   );
 
-  const lastCalendarDay = days[days.length - 1]?.day ?? 31;
+  /** Último dia civil do mês da grelha (sem a coluna overflow 1/jan). */
+  const lastCalendarDay = new Date(year, monthIndex + 1, 0).getDate();
 
   const servicosInvalidosPorDia = useMemo(
     () =>
@@ -1528,8 +1566,9 @@ export function DetalheServicoSheet() {
         monthIndex,
         days,
         feriasForMonth,
+        feriasByMonth: bundle.feriasByMonth,
       }),
-    [sheetLive, year, monthIndex, days, feriasForMonth],
+    [sheetLive, year, monthIndex, days, feriasForMonth, bundle.feriasByMonth],
   );
 
   return (
@@ -1871,13 +1910,14 @@ export function DetalheServicoSheet() {
                   >
                     Motorista
                   </th>
-                  {days.map(({ day, date, isWeekend }) => {
-                    const dkHead = dateKey(year, monthIndex, day);
-                    const headDayGray = columnGray[dkHead] || isWeekend;
+                  {days.map((dm) => {
+                    const dkHead = dateKeyOf(dm);
+                    const headDayGray = columnGray[dkHead] || dm.isWeekend;
                     const daySCountInvalidWhenLocked = !tableEditable && Boolean(servicosInvalidosPorDia[dkHead]);
+                    const isJanOverflow = dm.monthIndex !== monthIndex;
                     return (
                     <th
-                      key={day}
+                      key={dkHead}
                       scope="col"
                       onContextMenu={(e) => openColumnMenu(e, dkHead)}
                       className={`cursor-context-menu border px-[0.35em] py-[0.2em] text-center align-middle font-medium ${
@@ -1887,15 +1927,21 @@ export function DetalheServicoSheet() {
                             ? "border-[hsl(var(--border))] bg-neutral-200 text-[hsl(var(--foreground))]"
                             : "border-[hsl(var(--border))] bg-white"
                       }`}
-                      title={date.toLocaleDateString("pt-PT", {
+                      title={dm.date.toLocaleDateString("pt-PT", {
                         weekday: "long",
                         day: "numeric",
                         month: "long",
+                        year: "numeric",
                       })}
                     >
                       <div className="flex flex-col items-center gap-px leading-none">
-                        <span className="text-[0.85em] font-semibold">{letraDiaSemana(date)}</span>
-                        <span className="tabular-nums">{day}</span>
+                        <span className="text-[0.85em] font-semibold">{letraDiaSemana(dm.date)}</span>
+                        <span className="tabular-nums">{dm.day}</span>
+                        {isJanOverflow ? (
+                          <span className="text-[0.65em] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
+                            jan
+                          </span>
+                        ) : null}
                       </div>
                     </th>
                   );
@@ -1995,19 +2041,27 @@ export function DetalheServicoSheet() {
                           />
                         )}
                       </td>
-                      {days.map(({ day, isWeekend }, dayColIndex) => {
-                        const dk = dateKey(year, monthIndex, day);
+                      {days.map((dm, dayColIndex) => {
+                        const dk = dateKeyOf(dm);
                         const colIndex = dayColIndex + 1;
-                        const dayColGray = columnGray[dk] || isWeekend;
+                        const dayColGray = columnGray[dk] || dm.isWeekend;
+                        const feriasMapForDay =
+                          monthKeyOf(dm) === monthYear
+                            ? feriasForMonth
+                            : (bundle.feriasByMonth[monthKeyOf(dm)] ?? {});
                         const periodsThisMotor = lookupFeriasPeriodsForMotorista(
-                          feriasForMonth,
+                          feriasMapForDay,
                           motoristaVal,
                         );
+                        const ausenciaLastDay =
+                          dm.year === year && dm.monthIndex === monthIndex
+                            ? lastCalendarDay
+                            : new Date(dm.year, dm.monthIndex + 1, 0).getDate();
                         const ausenciaRun = getAusenciaRunForDay(
-                          year,
-                          monthIndex,
-                          day,
-                          lastCalendarDay,
+                          dm.year,
+                          dm.monthIndex,
+                          dm.day,
+                          ausenciaLastDay,
                           periodsThisMotor,
                         );
                         const isFeriasDay = Boolean(ausenciaRun?.isAusencia);
@@ -2071,7 +2125,7 @@ export function DetalheServicoSheet() {
                                     ? stripCrossedPrefixToken(cells[rowId]?.[dk] ?? "")
                                     : stripRoTokens(stripCrossedPrefixToken(cells[rowId]?.[dk] ?? ""))
                                 }
-                                onChange={(e) => handleDayCellChange(rowId, dk, day, e.target.value)}
+                                onChange={(e) => handleDayCellChange(rowId, dk, dm, e.target.value)}
                                 onDoubleClick={() => onDayCellDoubleClickToggleCrossed(rowId, dk)}
                                 onFocus={onCellFocus}
                                 onBlur={(e) => {
