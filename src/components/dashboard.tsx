@@ -38,17 +38,14 @@ import {
 } from "../lib/detalheServicoDayMarkers";
 import { parseHhMm } from "../lib/timeInput";
 import {
-  fraseProximaTrocaOleoPorIntervaloTempo,
   fraseProximaTrocaOleoPorKmRodados,
   rotuloViaturaPlaca,
 } from "../lib/homeTickerStrings";
 import type { TrocaOleoRegistro } from "../lib/oilMaintenance";
 import { departuresTableShadowClass } from "../lib/uiShadows";
 import {
-  alertaProximaTrocaOleo,
   getRegistroTrocaOleo,
   maiorKmChegadaPorViatura,
-  OLEO_ALERTA_DIAS_PRAZO,
   OLEO_ALERTA_KM_RESTANTES,
   statusTrocaOleo,
   viaturasCatalogoUnicas,
@@ -195,30 +192,17 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
     () => viaturasCatalogoUnicas(items.viaturasAdministrativas, items.ambulancias),
     [items.viaturasAdministrativas, items.ambulancias],
   );
-  const linhasProximasTrocasOleo = useMemo(() => {
+  /** Card da home: só alerta por quilometragem (não por tempo de uso). */
+  const linhasOleoCardPorKm = useMemo(() => {
     return placasCatalogo
       .map((placa) => {
         const kmAtual = maiorKmChegadaPorViatura(departuresAtivas, placa);
         const st = statusTrocaOleo(kmAtual, getRegistroTrocaOleo(mapaOleo, placa));
         return { placa, st };
       })
-      .filter(({ st }) => alertaProximaTrocaOleo(st))
+      .filter(({ st }) => st.temRegistro && st.kmRestantes !== null && st.kmRestantes < OLEO_ALERTA_KM_RESTANTES)
       .sort((a, b) => a.placa.localeCompare(b.placa, "pt-BR"));
   }, [placasCatalogo, departuresAtivas, mapaOleo]);
-  const linhasOleoCardPorTempo = useMemo(
-    () =>
-      linhasProximasTrocasOleo.filter(
-        ({ st }) => st.diasAtePrazo !== null && st.diasAtePrazo <= OLEO_ALERTA_DIAS_PRAZO,
-      ),
-    [linhasProximasTrocasOleo],
-  );
-  const linhasOleoCardPorKm = useMemo(
-    () =>
-      linhasProximasTrocasOleo.filter(
-        ({ st }) => st.kmRestantes !== null && st.kmRestantes < OLEO_ALERTA_KM_RESTANTES,
-      ),
-    [linhasProximasTrocasOleo],
-  );
   /** Atualiza saídas administrativas, alarmes e atraso quando o relógio avança (30s para o card de alarme aproximar-se do minuto configurado). */
   const [rdvOficinaTick, setRdvOficinaTick] = useState(0);
   const [limpezaModalOpen, setLimpezaModalOpen] = useState(false);
@@ -403,7 +387,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
   const hasMotoristasServicoOuRotina =
     motoristasServicoRotinaHoje.servico.length > 0 || motoristasServicoRotinaHoje.rotina.length > 0;
   const showSaidasAdministrativasHoje = saidasAdministrativasHoje.length > 0;
-  const showTrocasOleoHome = linhasProximasTrocasOleo.length > 0;
+  const showTrocasOleoHome = linhasOleoCardPorKm.length > 0;
   const showPendenciaLimpeza = placasPendenciaLimpeza.length > 0;
   const showFainasGerais = fainasLinhas.length > 0;
   const showOficinaDestacadas =
@@ -785,19 +769,6 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                   <CardContent className={homeFleetFollowContentClass}>
                     <div className={homeFleetFollowBodyClass}>
                       <ul className="space-y-2">
-                        {linhasOleoCardPorTempo.map(({ placa, st }) => (
-                          <li
-                            key={`fleet-oleo-tempo-${placa}`}
-                            className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 px-2.5 py-2"
-                          >
-                            <p className={cn("font-mono", homeBodyEmphasisClass)}>
-                              {rotuloViaturaPlaca(placa)}
-                            </p>
-                            <p className={cn("mt-1 leading-snug", homeBodyEmphasisClass)}>
-                              {fraseProximaTrocaOleoPorIntervaloTempo(st)}
-                            </p>
-                          </li>
-                        ))}
                         {linhasOleoCardPorKm.map(({ placa, st }) => (
                           <li
                             key={`fleet-oleo-km-${placa}`}
