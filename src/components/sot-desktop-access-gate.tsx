@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSotDesktopAccess } from "../context/sot-desktop-access-context";
-import { isPlausibleEmail, normalizeAccessEmail } from "../lib/sotDesktopAccess";
+import {
+  clearTrustedDesktopMachine,
+  isPlausibleEmail,
+  loadTrustedDesktopMachine,
+  normalizeAccessEmail,
+  saveTrustedDesktopMachine,
+} from "../lib/sotDesktopAccess";
 import { Button } from "./ui/button";
 
-type PendingCadastro = { email: string; senha: string };
+type PendingCadastro = { email: string; senha: string; confiar: boolean };
 
 export function SotDesktopAccessGate() {
   const access = useSotDesktopAccess();
@@ -11,11 +17,13 @@ export function SotDesktopAccessGate() {
   const [nomeGuerra, setNomeGuerra] = useState("");
   const [senha, setSenha] = useState("");
   const [confirma, setConfirma] = useState("");
+  const [confiarMaquina, setConfiarMaquina] = useState(false);
   const [erro, setErro] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<PendingCadastro | null>(null);
   const [sugestoesAbertas, setSugestoesAbertas] = useState(false);
+  const autoLoginTriedRef = useRef<string | null>(null);
 
   const pessoa = useMemo(
     () => access.doc.pessoas.find((item) => item.email === normalizeAccessEmail(email)) ?? null,
@@ -34,9 +42,45 @@ export function SotDesktopAccessGate() {
     setSenha("");
     setConfirma("");
   }, [access.session]);
+
+  useEffect(() => {
+    if (!access.ready || access.session || !access.loginPrompt) {
+      if (!access.loginPrompt) autoLoginTriedRef.current = null;
+      return;
+    }
+    const trusted = loadTrustedDesktopMachine();
+    if (!trusted) return;
+    const tryKey = `${access.loginPrompt}:${trusted.email}`;
+    if (autoLoginTriedRef.current === tryKey) return;
+    autoLoginTriedRef.current = tryKey;
+    setEmail(trusted.email);
+    setSenha(trusted.senha);
+    setConfiarMaquina(true);
+    setBusy(true);
+    setErro("");
+    void access
+      .entrar(trusted.email, trusted.senha)
+      .catch((error) => {
+        clearTrustedDesktopMachine();
+        setConfiarMaquina(false);
+        setSenha("");
+        setErro(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível entrar com a máquina de confiança. Digite a senha.",
+        );
+      })
+      .finally(() => setBusy(false));
+  }, [access.ready, access.session, access.loginPrompt, access.entrar]);
+
   const primeiroAcesso = !access.doc.gestorEmail;
   const cadastrandoSenha = Boolean(pessoa && !pessoa.senhaCriada);
   const pedindoSenha = Boolean(pessoa?.senhaCriada);
+
+  function aplicarConfiancaAposSucesso(emailValue: string, senhaValue: string) {
+    if (confiarMaquina) saveTrustedDesktopMachine(emailValue, senhaValue);
+    else clearTrustedDesktopMachine();
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -63,13 +107,14 @@ export function SotDesktopAccessGate() {
       return;
     }
     if (cadastrandoSenha) {
-      setPending({ email: normalizeAccessEmail(email), senha });
+      setPending({ email: normalizeAccessEmail(email), senha, confiar: confiarMaquina });
       return;
     }
     setBusy(true);
     try {
       if (primeiroAcesso) await access.registrarGestor(email, nomeGuerra, senha);
       else await access.entrar(email, senha);
+      aplicarConfiancaAposSucesso(email, senha);
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível entrar.");
     } finally {
@@ -83,6 +128,8 @@ export function SotDesktopAccessGate() {
     setErro("");
     try {
       await access.cadastrarSenha(pending.email, pending.senha);
+      if (pending.confiar) saveTrustedDesktopMachine(pending.email, pending.senha);
+      else clearTrustedDesktopMachine();
       setPending(null);
       setSenha("");
       setConfirma("");
@@ -235,6 +282,25 @@ export function SotDesktopAccessGate() {
             />
           </>
         ) : null}
+
+        <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-3 py-2.5">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
+            checked={confiarMaquina}
+            onChange={(event) => {
+              const next = event.target.checked;
+              setConfiarMaquina(next);
+              if (!next) clearTrustedDesktopMachine();
+            }}
+          />
+          <span className="min-w-0 text-sm text-[hsl(var(--foreground))]">
+            <span className="font-semibold">Confiar nessa máquina</span>
+            <span className="mt-0.5 block text-xs text-[hsl(var(--muted-foreground))]">
+              Nesta máquina não será necessário digitar e-mail e senha a cada acesso (incluindo após inatividade).
+            </span>
+          </span>
+        </label>
 
         {erro ? <p className="mt-3 text-sm text-red-600">{erro}</p> : null}
         {info ? <p className="mt-3 text-sm text-[hsl(var(--foreground))]">{info}</p> : null}

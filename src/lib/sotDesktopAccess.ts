@@ -1,5 +1,7 @@
 const EMAILS_KEY = "sot_desktop_access_emails_v1";
 const SESSION_KEY = "sot_desktop_access_session_v1";
+/** Máquina de confiança: reentra sem digitar e-mail/senha neste browser. */
+const TRUSTED_MACHINE_KEY = "sot_desktop_access_trusted_v1";
 
 export type AcessoPessoa = {
   email: string;
@@ -108,6 +110,45 @@ export function saveDesktopAccessSession(session: DesktopAccessSession): void {
   rememberDesktopEmail(session.email);
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    /* ignore */
+  }
+}
+
+export type TrustedDesktopMachine = {
+  email: string;
+  senha: string;
+};
+
+export function loadTrustedDesktopMachine(): TrustedDesktopMachine | null {
+  try {
+    const raw = localStorage.getItem(TRUSTED_MACHINE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const email = normalizeAccessEmail(typeof parsed.email === "string" ? parsed.email : "");
+    const senha = typeof parsed.senha === "string" ? parsed.senha : "";
+    if (!isPlausibleEmail(email) || senha.trim().length < 6) return null;
+    return { email, senha };
+  } catch {
+    return null;
+  }
+}
+
+export function saveTrustedDesktopMachine(email: string, senha: string): void {
+  const norm = normalizeAccessEmail(email);
+  const pass = senha.trim();
+  if (!isPlausibleEmail(norm) || pass.length < 6) return;
+  rememberDesktopEmail(norm);
+  try {
+    localStorage.setItem(TRUSTED_MACHINE_KEY, JSON.stringify({ email: norm, senha: pass }));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearTrustedDesktopMachine(): void {
+  try {
+    localStorage.removeItem(TRUSTED_MACHINE_KEY);
   } catch {
     /* ignore */
   }
