@@ -491,7 +491,7 @@ function buildIntervaloMinimoViolationsMap(args: {
   prevMonthIndex: number;
   prevDays: DayMeta[];
 }): Record<string, boolean> {
-  const { sheet, prevMonthSheet, year, monthIndex, days, prevYear, prevMonthIndex, prevDays } = args;
+  const { sheet, prevMonthSheet, days, prevYear, prevMonthIndex, prevDays } = args;
   const out: Record<string, boolean> = {};
   if (!prevMonthSheet) return out;
 
@@ -2085,7 +2085,7 @@ export function DetalheServicoSheet() {
                                   : daySCountInvalidWhenLocked
                                     ? "detalhe-servico-coluna-alerta border-red-500/90 bg-red-100/70"
                                     : !tableEditable
-                                      ? columnGray[dk] || isWeekend
+                                      ? columnGray[dk] || dm.isWeekend
                                         ? "border-[hsl(var(--border))] bg-neutral-300/80"
                                         : "border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.12)]"
                                       : dayColGray
