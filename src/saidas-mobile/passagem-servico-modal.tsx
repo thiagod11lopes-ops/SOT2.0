@@ -48,10 +48,10 @@ export function PassagemServicoModal({
     if (!open) return;
     setModo("sem");
     setTexto(PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO);
-    /** De = dia atual (PDF + assinaturas); Para = dia seguinte. Ex.: 29 → 30. */
+    /** Sempre pré-preenchido: De = ontem (data anterior), Para = hoje (data atual). Ex.: 29 → 30. */
     const hoje = getCurrentDatePtBr();
-    setDataDe(hoje);
-    setDataPara(addDaysPtBr(hoje, 1));
+    setDataDe(addDaysPtBr(hoje, -1));
+    setDataPara(hoje);
     setReplaceConfirmOpen(false);
   }, [open]);
 
@@ -145,7 +145,7 @@ export function PassagemServicoModal({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label htmlFor={dataDeId} className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
-                  De (dia atual)
+                  De (data anterior)
                 </label>
                 <input
                   id={dataDeId}
@@ -172,7 +172,7 @@ export function PassagemServicoModal({
               </div>
               <div className="space-y-1">
                 <label htmlFor={dataParaId} className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
-                  Para (dia seguinte)
+                  Para (data atual)
                 </label>
                 <input
                   id={dataParaId}
@@ -199,7 +199,7 @@ export function PassagemServicoModal({
               </div>
             </div>
             <p className="text-xs text-[hsl(var(--muted-foreground))]">
-              Padrão: hoje → amanhã. O PDF e as assinaturas ficam no dia «De».
+              Sempre pré-preenchido: ontem → hoje. O PDF e as assinaturas ficam no dia «De».
             </p>
           </div>
 
