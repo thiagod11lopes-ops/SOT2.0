@@ -26,6 +26,7 @@ import {
   buildViaturasPorMotoristaMap,
   listMotoristasServicoComStatusVistoria,
   listPendenciasVistoriaEscalaSComPlacas,
+  listPendenciasVistoriaUltimosDiasAnteriores,
 } from "../lib/vistoriaCalendarTint";
 import { readVistoriaAssignments, readVistoriaInspections } from "../lib/vistoriaInspectionShared";
 import { ensureVistoriaCloudStateSyncStarted } from "../lib/vistoriaCloudState";
@@ -372,6 +373,22 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
     );
   }, [detalheServicoBundle, vistoriaEscalaDataTick]);
 
+  /** Últimos 3 dias (excluindo hoje): motoristas de serviço sem vistoria + placas. */
+  const pendenciasVistoriaUltimos3Dias = useMemo(() => {
+    void vistoriaEscalaDataTick;
+    if (!detalheServicoBundle) return [];
+    ensureVistoriaCloudStateSyncStarted();
+    const asg = readVistoriaAssignments();
+    const ins = readVistoriaInspections();
+    return listPendenciasVistoriaUltimosDiasAnteriores(
+      new Date(),
+      3,
+      detalheServicoBundle,
+      buildViaturasPorMotoristaMap(asg),
+      ins,
+    );
+  }, [detalheServicoBundle, vistoriaEscalaDataTick]);
+
   const hasMotoristasServicoOuRotina =
     motoristasServicoRotinaHoje.servico.length > 0 || motoristasServicoRotinaHoje.rotina.length > 0;
   const showSaidasAdministrativasHoje = saidasAdministrativasHoje.length > 0;
@@ -391,7 +408,8 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
   const hasCardsOperacionaisColapsaveis =
     !alarmeBloqueiaSecoesOperacionais &&
     (hasViaturasOficinaRdvContent || showTrocasOleoHome || showPendenciaLimpeza);
-  const showLinhaCardMotoristasServicoRotina = hasMotoristasServicoOuRotina;
+  const showLinhaCardMotoristasServicoRotina =
+    hasMotoristasServicoOuRotina || pendenciasVistoriaUltimos3Dias.length > 0;
   const showRegiaoCardsInferiores = showLinhaCardMotoristasServicoRotina || showLinhaCardsOperacionais;
 
   return (
@@ -900,7 +918,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
           {showLinhaCardMotoristasServicoRotina ? (
             <Card className={cn("w-full", departuresTableShadowClass)}>
               <CardContent className="home-dashboard-fluid-card home-dashboard-motoristas-card relative px-4 py-3.5 pr-14 sm:px-5 sm:py-4 sm:pr-16">
-                <div className="w-full min-w-0 overflow-visible text-center">
+                <div className="w-full min-w-0 space-y-3 overflow-visible text-center">
                   <p className="w-full break-words text-center leading-snug [font-size:inherit]">
                     <span className={homeFluidCardTitleClass}>Motoristas de Serviço</span>
                     <span className={homeBodyEmphasisClass}>: </span>
@@ -948,9 +966,47 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                         : "Nenhum motorista marcado hoje."}
                     </span>
                   </p>
+                  <div className="border-t border-[hsl(var(--border))] pt-3 text-left">
+                    <p className={cn(homeFluidCardTitleClass, "mb-1.5 text-center")}>
+                      Sem vistoria nos últimos 3 dias
+                    </p>
+                    {pendenciasVistoriaUltimos3Dias.length > 0 ? (
+                      <ul className="space-y-2">
+                        {pendenciasVistoriaUltimos3Dias.map((dia) => (
+                          <li key={dia.iso} className="leading-snug [font-size:inherit]">
+                            <span className={homeFluidCardTitleClass}>
+                              {formatIsoDatePtBrShort(dia.iso)}
+                            </span>
+                            <span className={homeBodyEmphasisClass}>: </span>
+                            <span className={homeBodyEmphasisClass}>
+                              {dia.pendentes.map((p, idx) => (
+                                <span key={`${dia.iso}-${p.motorista}`}>
+                                  {idx > 0 ? "; " : null}
+                                  {p.motorista}
+                                  {p.viaturasNaoVistoriadas.map((placa) => (
+                                    <span
+                                      key={`${dia.iso}-${p.motorista}-${placa}`}
+                                      className="ml-1 inline-block rounded-md border border-red-600/90 bg-red-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm"
+                                      title={`${placa}: vistoria não feita`}
+                                    >
+                                      {placa}
+                                    </span>
+                                  ))}
+                                </span>
+                              ))}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className={cn(homeBodyEmphasisClass, "text-center")}>
+                        Nenhuma pendência nos últimos 3 dias.
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 sm:right-4"
+                  className="pointer-events-none absolute right-3 top-3.5 sm:right-4"
                   aria-hidden
                 >
                   <div className="rounded-lg bg-[hsl(var(--muted))] p-3">

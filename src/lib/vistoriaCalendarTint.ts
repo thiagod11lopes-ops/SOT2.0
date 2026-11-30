@@ -122,6 +122,48 @@ export function listMotoristasServicoComStatusVistoria(
     });
 }
 
+/** Pendências de um dia (escala S) para listagem na home. */
+export type PendenciaVistoriaPorDia = {
+  iso: string;
+  pendentes: PendenciaVistoriaEscalaSItem[];
+};
+
+/**
+ * Pendências de vistoria dos `dias` calendário anteriores a `referenceDate` (exclui o próprio dia).
+ * Ordem: mais recente primeiro (ontem → …).
+ */
+export function listPendenciasVistoriaUltimosDiasAnteriores(
+  referenceDate: Date,
+  dias: number,
+  bundle: DetalheServicoBundle | null,
+  viaturasPorMotorista: ReadonlyMap<string, string[]>,
+  inspections: readonly VistoriaInspection[],
+): PendenciaVistoriaPorDia[] {
+  if (!bundle || dias <= 0) return [];
+  const out: PendenciaVistoriaPorDia[] = [];
+  for (let offset = 1; offset <= dias; offset++) {
+    const d = new Date(
+      referenceDate.getFullYear(),
+      referenceDate.getMonth(),
+      referenceDate.getDate() - offset,
+    );
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    const iso = `${y}-${m}-${day}`;
+    const pendentes = listPendenciasVistoriaEscalaSComPlacas(
+      iso,
+      bundle,
+      viaturasPorMotorista,
+      inspections,
+    );
+    if (pendentes.length > 0) {
+      out.push({ iso, pendentes });
+    }
+  }
+  return out;
+}
+
 /**
  * Pendentes com lista de viaturas por motorista; mesmo critério do modal «Motoristas com S…».
  */
