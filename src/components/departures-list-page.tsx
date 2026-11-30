@@ -4,6 +4,7 @@ import { useCatalogItems } from "../context/catalog-items-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { useDeparturesReportEmail } from "../context/departures-report-email-context";
 import { useDepartures } from "../context/departures-context";
+import { useDetalheServico } from "../context/detalhe-servico-context";
 import type { DeparturesListPdfParams } from "../lib/generateDeparturesPdf";
 import type { DepartureRecord, DepartureType } from "../types/departure";
 import {
@@ -17,8 +18,10 @@ import {
   normalizeLegacyDateToPtBr,
   normalizeDatePtBrWithCaret,
   parsePtBrToDate,
+  ptBrToIsoDate,
   sortDatasPtBr,
 } from "../lib/dateFormat";
+import { listMotoristasComServicoOuRotinaNoDia } from "../lib/detalheServicoDayMarkers";
 import { parseHhMm } from "../lib/timeInput";
 import { isPlausibleEmail } from "../lib/departuresReportEmail";
 import { downloadDeparturesListPdfsInSequence } from "../lib/generateDeparturesPdf";
@@ -76,6 +79,7 @@ export function DeparturesListPage({
   const { items: catalogItems } = useCatalogItems();
   const { email: reportEmailDest } = useDeparturesReportEmail();
   const { entriesForPdf } = useUnlinkedOccurrences();
+  const { bundle: detalheServicoBundle } = useDetalheServico();
   const filterDateId = useId();
   const assinaturaSelectId = useId();
   const filterDateInputRef = useRef<HTMLInputElement>(null);
@@ -214,14 +218,24 @@ export function DeparturesListPage({
     if (dates.length === 0 && isCompleteDatePtBr(filterDepartureDate)) {
       dates = [filterDepartureDate];
     }
-    return dates.map((d) => ({
-      listTitle: title,
-      tipo: filterTipo,
-      filterDate: d,
-      rows: departuresRowsForDate(d),
-      signatures: { assinanteDivisao: nome },
-      unlinkedOccurrences: entriesForPdf(d, filterTipo),
-    }));
+    return dates.map((d) => {
+      const iso = ptBrToIsoDate(d);
+      const motoristasServicoDoDia =
+        filterTipo === "Ambulância" && iso
+          ? listMotoristasComServicoOuRotinaNoDia(detalheServicoBundle, iso)
+              .filter((m) => m.servico)
+              .map((m) => m.motorista)
+          : undefined;
+      return {
+        listTitle: title,
+        tipo: filterTipo,
+        filterDate: d,
+        rows: departuresRowsForDate(d),
+        signatures: { assinanteDivisao: nome },
+        unlinkedOccurrences: entriesForPdf(d, filterTipo),
+        motoristasServicoDoDia,
+      };
+    });
   }
 
   function handleAssinarDiaAtualEscolhido() {

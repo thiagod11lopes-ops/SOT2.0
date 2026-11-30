@@ -32,6 +32,7 @@ import {
 import { SaidasMobileHeader } from "./saidas-mobile-header";
 import { MobileVistoriaFullscreen } from "./mobile-vistoria-fullscreen";
 import { SaidasMobileDetalheServicoModal } from "./saidas-mobile-detalhe-servico-modal";
+import { PassagemServicoModal } from "./passagem-servico-modal";
 import { useSaidasMobileFilterDate } from "./saidas-mobile-filter-date-context";
 import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
 import { useMobileLoadingOverlay } from "./mobile-loading-context";
@@ -128,6 +129,7 @@ export function SaidasLayout() {
   const { filterDatePtBr } = useSaidasMobileFilterDate();
   const [detalheServicoOpen, setDetalheServicoOpen] = useState(false);
   const [ocorrenciasModalOpen, setOcorrenciasModalOpen] = useState(false);
+  const [passagemServicoOpen, setPassagemServicoOpen] = useState(false);
   const [vistoriaMobileOpen, setVistoriaMobileOpen] = useState(false);
   const [vistoriaAdministrativaMotorista, setVistoriaAdministrativaMotorista] = useState<string | null>(null);
   const [vistoriaAdminModalOpen, setVistoriaAdminModalOpen] = useState(false);
@@ -708,6 +710,12 @@ export function SaidasLayout() {
         motoristaLogado={motoristaLogadoMobile}
         alignTop
       />
+      <PassagemServicoModal
+        open={passagemServicoOpen}
+        onOpenChange={setPassagemServicoOpen}
+        defaultDatePtBr={filterDatePtBr}
+        motoristaLogado={motoristaLogadoMobile}
+      />
       {navigationActive ? null : (
         <SaidasMobileHeader
           motoristaLogado={motoristaLogadoMobile}
@@ -715,6 +723,7 @@ export function SaidasLayout() {
           onDetalheServico={() => setDetalheServicoOpen(true)}
           onVistoria={openVistoriaWithFirebaseProgress}
           onOcorrencias={() => setOcorrenciasModalOpen(true)}
+          onPassagemServico={() => setPassagemServicoOpen(true)}
           onVistoriaAdministrativa={() => {
             setVistoriaAdminStep("motorista");
             setVistoriaAdminMotoristaId("");

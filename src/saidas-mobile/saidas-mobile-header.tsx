@@ -9,6 +9,7 @@ type Props = {
   onDetalheServico: () => void;
   onVistoria: () => void;
   onOcorrencias: () => void;
+  onPassagemServico: () => void;
   onVistoriaAdministrativa: () => void;
   onCadastroMotorista: () => void;
 };
@@ -20,6 +21,7 @@ export function SaidasMobileHeader({
   onDetalheServico,
   onVistoria,
   onOcorrencias,
+  onPassagemServico,
   onVistoriaAdministrativa,
   onCadastroMotorista,
 }: Props) {
@@ -78,7 +80,16 @@ export function SaidasMobileHeader({
             onClick={onOcorrencias}
             className="saidas-mobile-header-chip saidas-mobile-header-chip--ocorrencias"
           >
-            Ocorrências
+            Ocorrências com VTR
+          </button>
+        </nav>
+        <nav className="saidas-mobile-header-row saidas-mobile-header-row--passagem" aria-label="Passagem de serviço">
+          <button
+            type="button"
+            onClick={onPassagemServico}
+            className="saidas-mobile-header-chip saidas-mobile-header-chip--passagem"
+          >
+            Passagem de serviço
           </button>
         </nav>
 

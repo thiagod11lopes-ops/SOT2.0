@@ -1111,6 +1111,14 @@ html.siad-mobile-shell #root {
   background: linear-gradient(90deg, hsl(32 94% 58%), hsl(32 94% 58% / 0.35));
 }
 
+.saidas-mobile-header-chip--passagem::before {
+  background: linear-gradient(90deg, hsl(152 58% 42%), hsl(152 58% 42% / 0.35));
+}
+
+.saidas-mobile-header-row--passagem {
+  gap: 0.38rem;
+}
+
 .saidas-mobile-header-chip:active {
   transform: scale(0.985);
 }
@@ -1125,6 +1133,10 @@ html.siad-mobile-shell #root {
 
 .saidas-mobile-header-chip--ocorrencias:active {
   background: hsl(32 94% 58% / 0.12);
+}
+
+.saidas-mobile-header-chip--passagem:active {
+  background: hsl(152 58% 42% / 0.12);
 }
 
 .saidas-mobile-header-session {
