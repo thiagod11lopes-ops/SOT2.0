@@ -12,6 +12,7 @@ import {
   peekDeparturesListFilterFromCadastro,
 } from "../lib/departuresListFilterCadastro";
 import {
+  addDaysPtBr,
   formatDateToPtBr,
   getCurrentDatePtBr,
   isCompleteDatePtBr,
@@ -219,10 +220,11 @@ export function DeparturesListPage({
       dates = [filterDepartureDate];
     }
     return dates.map((d) => {
-      const iso = ptBrToIsoDate(d);
+      // Passagem De→Para: no PDF do dia «Para», as assinaturas são dos motoristas com «S» no dia anterior («De»).
+      const isoDiaAnterior = isCompleteDatePtBr(d) ? ptBrToIsoDate(addDaysPtBr(d, -1)) : "";
       const motoristasServicoDoDia =
-        filterTipo === "Ambulância" && iso
-          ? listNomesMotoristasServicoNoDia(detalheServicoBundle, iso)
+        filterTipo === "Ambulância" && isoDiaAnterior
+          ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoDiaAnterior)
           : undefined;
       return {
         listTitle: title,
