@@ -43,7 +43,7 @@ export function AssinarOpcoesModal({
           Como pretende assinar?
         </h2>
         <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
-          Escolha assinar apenas o dia atual da lista ou selecionar vários dias (incluindo anteriores).
+          Escolha assinar o dia de hoje ou selecionar vários dias (incluindo anteriores).
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-stretch">
           <Button

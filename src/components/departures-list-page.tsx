@@ -21,7 +21,7 @@ import {
   ptBrToIsoDate,
   sortDatasPtBr,
 } from "../lib/dateFormat";
-import { listMotoristasComServicoOuRotinaNoDia } from "../lib/detalheServicoDayMarkers";
+import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers";
 import { parseHhMm } from "../lib/timeInput";
 import { isPlausibleEmail } from "../lib/departuresReportEmail";
 import { downloadDeparturesListPdfsInSequence } from "../lib/generateDeparturesPdf";
@@ -222,9 +222,7 @@ export function DeparturesListPage({
       const iso = ptBrToIsoDate(d);
       const motoristasServicoDoDia =
         filterTipo === "Ambulância" && iso
-          ? listMotoristasComServicoOuRotinaNoDia(detalheServicoBundle, iso)
-              .filter((m) => m.servico)
-              .map((m) => m.motorista)
+          ? listNomesMotoristasServicoNoDia(detalheServicoBundle, iso)
           : undefined;
       return {
         listTitle: title,
@@ -239,7 +237,9 @@ export function DeparturesListPage({
   }
 
   function handleAssinarDiaAtualEscolhido() {
-    const d = isCompleteDatePtBr(filterDepartureDate) ? filterDepartureDate : getCurrentDatePtBr();
+    /** Dia civil de hoje — alinhado ao card «Motoristas de Serviço» da home. */
+    const d = getCurrentDatePtBr();
+    setFilterDepartureDate(d);
     setDatasAssinatura([d]);
     setAssinaturaConfirmadaNome(null);
     setSelectedMotoristaAssinatura("");

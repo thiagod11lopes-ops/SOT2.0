@@ -373,7 +373,8 @@ function drawPassagemServicoSection(
 
 /**
  * Duas linhas de assinatura lado a lado; abaixo de cada uma, o nome do
- * motorista de serviço do dia (Detalhe de Serviço — marcação «S»).
+ * motorista de serviço do dia (Detalhe de Serviço — marcação «S» ativa).
+ * Sempre desenha o par no PDF de Ambulância (mesmo sem passagem registada).
  */
 function drawMotoristasPassagemSignaturePair(
   doc: jsPDF,
@@ -399,7 +400,11 @@ function drawMotoristasPassagemSignaturePair(
     y = tableStartY;
   }
 
-  const nomes = [0, 1].map((i) => (motoristasServicoDoDia[i] ?? "").trim());
+  const nomes = motoristasServicoDoDia
+    .map((n) => n.trim())
+    .filter((n) => n.length > 0 && n !== "—")
+    .slice(0, 2);
+  while (nomes.length < 2) nomes.push("");
 
   for (let i = 0; i < 2; i++) {
     const x = leftX + i * (colW + gap);

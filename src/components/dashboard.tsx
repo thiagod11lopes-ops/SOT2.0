@@ -29,7 +29,10 @@ import {
 import { readVistoriaAssignments, readVistoriaInspections } from "../lib/vistoriaInspectionShared";
 import { ensureVistoriaCloudStateSyncStarted } from "../lib/vistoriaCloudState";
 import { useDetalheServico } from "../context/detalhe-servico-context";
-import { listMotoristasComServicoOuRotinaNoDia } from "../lib/detalheServicoDayMarkers";
+import {
+  listMotoristasComServicoOuRotinaNoDia,
+  listNomesMotoristasServicoNoDia,
+} from "../lib/detalheServicoDayMarkers";
 import { parseHhMm } from "../lib/timeInput";
 import {
   fraseProximaTrocaOleoPorIntervaloTempo,
@@ -353,10 +356,10 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
   const motoristasServicoRotinaHoje = useMemo(() => {
     if (!detalheServicoBundle) return { servico: [] as string[], rotina: [] as string[] };
     const isoHoje = isoDateFromDate(new Date());
-    const marcados = listMotoristasComServicoOuRotinaNoDia(detalheServicoBundle, isoHoje);
-    const servico = [...new Set(marcados.filter((m) => m.servico).map((m) => m.motorista.trim()).filter(Boolean))].sort(
-      (a, b) => a.localeCompare(b, "pt-BR"),
+    const servico = [...listNomesMotoristasServicoNoDia(detalheServicoBundle, isoHoje)].sort((a, b) =>
+      a.localeCompare(b, "pt-BR"),
     );
+    const marcados = listMotoristasComServicoOuRotinaNoDia(detalheServicoBundle, isoHoje);
     const rotina = [...new Set(marcados.filter((m) => m.rotina).map((m) => m.motorista.trim()).filter(Boolean))].sort(
       (a, b) => a.localeCompare(b, "pt-BR"),
     );
