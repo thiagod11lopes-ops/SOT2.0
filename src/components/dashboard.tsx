@@ -2,6 +2,7 @@ import {
   Building2,
   ClipboardList,
   Droplets,
+  GripVertical,
   Sparkles,
   Users,
   Wrench,
@@ -52,6 +53,13 @@ import {
 } from "../lib/vistoriaSituacaoVtr";
 import { groupDeparturesForListDisplay, listRowFromRecord, type DepartureRecord } from "../types/departure";
 import { saidaEmAndamentoHomeCard } from "../lib/homeSaidasEmAndamento";
+import {
+  applyHomeInoperantesOrder,
+  normalizeInoperanteOrderKey,
+  readHomeInoperantesOrder,
+  reorderHomeInoperantesByKey,
+  writeHomeInoperantesOrder,
+} from "../lib/homeInoperantesOrder";
 import { cn } from "../lib/utils";
 import { DailyAlarmCard } from "./daily-alarm-card";
 import { VistoriaNotificacaoAlarmCard } from "./vistoria-notificacao-alarm-card";
@@ -258,6 +266,26 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
   const placasNaOficina = rdvFrotaHome.oficinaComObs;
   const placasInoperantesRdv = rdvFrotaHome.inoperantesComObs;
   const placasDestacadasRdv = rdvFrotaHome.placasDestacadas;
+
+  const [inoperantesOrder, setInoperantesOrder] = useState<string[]>(() =>
+    typeof window !== "undefined" ? readHomeInoperantesOrder() : [],
+  );
+  const [draggingInoperanteKey, setDraggingInoperanteKey] = useState<string | null>(null);
+
+  const placasInoperantesOrdenadas = useMemo(
+    () => applyHomeInoperantesOrder(placasInoperantesRdv, inoperantesOrder),
+    [placasInoperantesRdv, inoperantesOrder],
+  );
+
+  function handleInoperanteReorder(fromPlaca: string, toPlaca: string) {
+    const nextOrder = reorderHomeInoperantesByKey(
+      placasInoperantesOrdenadas,
+      fromPlaca,
+      toPlaca,
+    );
+    setInoperantesOrder(nextOrder);
+    writeHomeInoperantesOrder(nextOrder);
+  }
   /** Mesmo instante para tabelas da home, atraso, alarmes e alerta de piscar. */
   const agoraDashboard = useMemo(() => new Date(), []);
 
@@ -364,7 +392,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
   const showSemVistoriaCard = pendenciasVistoriaUltimos3Dias.length > 0;
   /** Faixa frota: Sem vistoria | Inoperantes | Óleo | Oficina (sempre lado a lado). */
   const showInoperantesCard =
-    !alarmeBloqueiaSecoesOperacionais && placasInoperantesRdv.length > 0;
+    !alarmeBloqueiaSecoesOperacionais && placasInoperantesOrdenadas.length > 0;
   const showOleoCard = !alarmeBloqueiaSecoesOperacionais && showTrocasOleoHome;
   const showOficinaLimpezaCard =
     !alarmeBloqueiaSecoesOperacionais && (showOficinaDestacadas || showPendenciaLimpeza);
@@ -563,7 +591,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                 >
                   <div className="min-w-0 space-y-1 pr-2">
                     <CardTitle className={cn(homeCardTitleClass, homeFleetCardTitleClass)}>
-                      Vistoria nos últimos 3 dias
+                      Vistorias dos últimos 3 dias
                     </CardTitle>
                   </div>
                   <div className={homeAtrasoAndamentoCompactIconWrapClass}>
@@ -574,9 +602,6 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                   <div className="home-dashboard-fleet-body space-y-3">
                     {pendenciasVistoriaUltimos3Dias.map((dia) => (
                       <div key={dia.iso} className="min-w-0">
-                        <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>
-                          {formatIsoDatePtBrShort(dia.iso)}
-                        </p>
                         <div className="home-dashboard-departures-panel overflow-visible rounded-md border border-[hsl(var(--border))]">
                           <Table wrapperClassName="overflow-visible">
                             <TableHeader>
@@ -585,7 +610,12 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                   Motorista
                                 </TableHead>
                                 <TableHead className={cn("w-[45%]", homeCompactHeadClass)}>
-                                  Viaturas
+                                  <span className="inline-flex w-full items-baseline justify-between gap-2">
+                                    <span>Viaturas</span>
+                                    <span className="whitespace-nowrap tabular-nums">
+                                      {formatIsoDatePtBrShort(dia.iso)}
+                                    </span>
+                                  </span>
                                 </TableHead>
                               </TableRow>
                             </TableHeader>
@@ -599,11 +629,11 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                     {p.motorista}
                                   </TableCell>
                                   <TableCell className={cn(homeCompactCellClass, "max-w-none")}>
-                                    <div className="flex flex-wrap gap-1">
+                                    <div className="flex flex-nowrap items-center gap-1 overflow-x-auto whitespace-nowrap">
                                       {p.viaturasNaoVistoriadas.map((placa) => (
                                         <span
                                           key={`${dia.iso}-${p.motorista}-${placa}`}
-                                          className="inline-block rounded-md border border-red-600/90 bg-red-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm"
+                                          className="inline-block shrink-0 rounded-md border border-red-600/90 bg-red-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm"
                                           title={`${placa}: vistoria não feita`}
                                         >
                                           {placa}
@@ -641,18 +671,45 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                   </CardHeader>
                   <CardContent className={homeFleetFollowContentClass}>
                     <div className={homeFleetFollowBodyClass}>
-                      <ul className="space-y-2">
-                        {placasInoperantesRdv.map(({ placa, observacao }) => {
+                      <ul className="space-y-2" role="list" aria-label="Viaturas inoperantes — arrastar para reordenar">
+                        {placasInoperantesOrdenadas.map(({ placa, observacao }) => {
                           const obs = observacao.trim();
+                          const dragKey = normalizeInoperanteOrderKey(placa);
+                          const isDragging = draggingInoperanteKey === dragKey;
                           return (
                             <li
                               key={`fleet-inop-${placa}`}
-                              className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 px-2.5 py-2"
+                              draggable
+                              onDragStart={(e) => {
+                                e.dataTransfer.setData("text/plain", placa);
+                                e.dataTransfer.effectAllowed = "move";
+                                setDraggingInoperanteKey(dragKey);
+                              }}
+                              onDragEnd={() => setDraggingInoperanteKey(null)}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = "move";
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                const src = e.dataTransfer.getData("text/plain");
+                                if (src) handleInoperanteReorder(src, placa);
+                              }}
+                              className={cn(
+                                "flex cursor-grab items-start gap-2 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 px-2.5 py-2 active:cursor-grabbing",
+                                isDragging && "opacity-60",
+                              )}
                             >
-                              <p className={cn("font-mono", homeBodyEmphasisClass)}>{placa}</p>
-                              <p className={cn("mt-1 leading-snug", homeBodyEmphasisClass)}>
-                                {obs || "Sem observação"}
-                              </p>
+                              <GripVertical
+                                className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]"
+                                aria-hidden
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className={cn("font-mono", homeBodyEmphasisClass)}>{placa}</p>
+                                <p className={cn("mt-1 leading-snug", homeBodyEmphasisClass)}>
+                                  {obs || "Sem observação"}
+                                </p>
+                              </div>
                             </li>
                           );
                         })}
@@ -743,8 +800,8 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                       <Sparkles className={homeAtrasoAndamentoCompactIconClass} />
                     </Button>
                   </CardHeader>
-                  <CardContent className={cn(homeFleetFollowContentClass, "gap-2")}>
-                    <div className={cn(homeFleetFollowBodyClass, "max-h-[42%] flex-none")}>
+                  <CardContent className={cn(homeFleetFollowContentClass, "gap-1 overflow-hidden")}>
+                    <div className="home-dashboard-fleet-body shrink-0 space-y-2 overflow-visible pr-1">
                       {placasNaOficina.length > 0 ? (
                         <div>
                           <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Viaturas na Oficina</p>
@@ -805,12 +862,12 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                         </div>
                       ) : null}
                     </div>
-                    <div className="relative min-h-0 flex-1">
+                    <div className="relative -mx-5 min-h-0 flex-1 self-stretch">
                       <img
-                        src={`${import.meta.env.BASE_URL}ambulancia-oficina.png`}
+                        src={`${import.meta.env.BASE_URL}ambulancia-oficina.png?v=2`}
                         alt=""
                         aria-hidden
-                        className="pointer-events-none absolute inset-0 h-full w-full object-contain object-center"
+                        className="pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom"
                       />
                     </div>
                   </CardContent>
