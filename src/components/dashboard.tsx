@@ -860,39 +860,58 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                     </div>
 
                     <div className="border-t border-[hsl(var(--border))] pt-3">
-                      <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>
+                      <p className={cn(homeFluidCardTitleClass, "mb-2")}>
                         Sem vistoria nos últimos 3 dias
                       </p>
                       {pendenciasVistoriaUltimos3Dias.length > 0 ? (
-                        <ul className="space-y-2">
+                        <div className="space-y-3">
                           {pendenciasVistoriaUltimos3Dias.map((dia) => (
-                            <li key={dia.iso} className="space-y-1">
-                              <p className={homeFluidCardTitleClass}>{formatIsoDatePtBrShort(dia.iso)}</p>
-                              <ul className="space-y-1 pl-0.5">
-                                {dia.pendentes.map((p) => (
-                                  <li
-                                    key={`${dia.iso}-${p.motorista}`}
-                                    className={cn(
-                                      "flex flex-wrap items-center gap-x-1.5 gap-y-1 leading-snug",
-                                      homeBodyEmphasisClass,
-                                    )}
-                                  >
-                                    <span>{p.motorista}</span>
-                                    {p.viaturasNaoVistoriadas.map((placa) => (
-                                      <span
-                                        key={`${dia.iso}-${p.motorista}-${placa}`}
-                                        className="inline-block rounded-md border border-red-600/90 bg-red-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm"
-                                        title={`${placa}: vistoria não feita`}
-                                      >
-                                        {placa}
-                                      </span>
+                            <div key={dia.iso} className="min-w-0">
+                              <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>
+                                {formatIsoDatePtBrShort(dia.iso)}
+                              </p>
+                              <div className="home-dashboard-departures-panel overflow-visible rounded-md border border-[hsl(var(--border))]">
+                                <Table wrapperClassName="overflow-visible">
+                                  <TableHeader>
+                                    <TableRow>
+                                      <TableHead className={cn("w-[55%]", homeCompactHeadClass)}>
+                                        Motorista
+                                      </TableHead>
+                                      <TableHead className={cn("w-[45%]", homeCompactHeadClass)}>
+                                        Viaturas
+                                      </TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {dia.pendentes.map((p) => (
+                                      <TableRow key={`${dia.iso}-${p.motorista}`}>
+                                        <TableCell
+                                          className={cn(homeCompactCellClass, "max-w-none whitespace-normal")}
+                                          title={p.motorista}
+                                        >
+                                          {p.motorista}
+                                        </TableCell>
+                                        <TableCell className={cn(homeCompactCellClass, "max-w-none")}>
+                                          <div className="flex flex-wrap gap-1">
+                                            {p.viaturasNaoVistoriadas.map((placa) => (
+                                              <span
+                                                key={`${dia.iso}-${p.motorista}-${placa}`}
+                                                className="inline-block rounded-md border border-red-600/90 bg-red-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm"
+                                                title={`${placa}: vistoria não feita`}
+                                              >
+                                                {placa}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        </TableCell>
+                                      </TableRow>
                                     ))}
-                                  </li>
-                                ))}
-                              </ul>
-                            </li>
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            </div>
                           ))}
-                        </ul>
+                        </div>
                       ) : (
                         <p className={homeBodyEmphasisClass}>Nenhuma pendência nos últimos 3 dias.</p>
                       )}
