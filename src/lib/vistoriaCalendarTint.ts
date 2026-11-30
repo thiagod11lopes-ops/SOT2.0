@@ -79,6 +79,49 @@ export type PendenciaVistoriaEscalaSItem = {
   viaturasNaoVistoriadas: string[];
 };
 
+/** Motorista de serviço na home: viaturas sob responsabilidade + se já foram vistoriadas no dia. */
+export type MotoristaServicoViaturaStatus = {
+  motorista: string;
+  viaturas: Array<{ placa: string; vistoriada: boolean }>;
+};
+
+/**
+ * Lista motoristas com S no dia e as viaturas a vistoriar (verde = feita, vermelho = pendente).
+ * Mesmo critério do modal «Motoristas com S…» / calendário de vistoria.
+ */
+export function listMotoristasServicoComStatusVistoria(
+  iso: string,
+  bundle: DetalheServicoBundle | null,
+  viaturasPorMotorista: ReadonlyMap<string, string[]>,
+  inspections: readonly VistoriaInspection[],
+): MotoristaServicoViaturaStatus[] {
+  if (!bundle) return [];
+  const marcados = listMotoristasComServicoOuRotinaNoDia(bundle, iso);
+  const motoristasComSMap = new Map<string, string>();
+  for (const row of marcados) {
+    if (!row.servico) continue;
+    const name = row.motorista.trim();
+    if (!name) continue;
+    const nk = normalizeDriverKey(name);
+    if (!nk) continue;
+    if (!motoristasComSMap.has(nk)) motoristasComSMap.set(nk, name);
+  }
+  return [...motoristasComSMap.values()]
+    .sort((a, b) => a.localeCompare(b, "pt-BR"))
+    .map((motorista) => {
+      const vtrs = resolveViaturasParaMotoristaEscala(motorista, viaturasPorMotorista);
+      return {
+        motorista,
+        viaturas: vtrs.map((placa) => ({
+          placa,
+          vistoriada: inspections.some(
+            (i) => i.inspectionDate === iso && i.viatura.trim() === placa.trim(),
+          ),
+        })),
+      };
+    });
+}
+
 /**
  * Pendentes com lista de viaturas por motorista; mesmo critério do modal «Motoristas com S…».
  */

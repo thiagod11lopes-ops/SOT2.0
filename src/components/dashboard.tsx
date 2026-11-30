@@ -24,6 +24,7 @@ import {
 import { getCurrentDatePtBr, isDepartureDateSameLocalDay } from "../lib/dateFormat";
 import {
   buildViaturasPorMotoristaMap,
+  listMotoristasServicoComStatusVistoria,
   listPendenciasVistoriaEscalaSComPlacas,
 } from "../lib/vistoriaCalendarTint";
 import { readVistoriaAssignments, readVistoriaInspections } from "../lib/vistoriaInspectionShared";
@@ -354,6 +355,22 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
     );
     return { servico, rotina };
   }, [detalheServicoBundle]);
+
+  /** Motoristas de serviço + viaturas a vistoriar (verde = feita, vermelho = pendente). */
+  const motoristasServicoComViaturasHoje = useMemo(() => {
+    void vistoriaEscalaDataTick;
+    if (!detalheServicoBundle) return [];
+    ensureVistoriaCloudStateSyncStarted();
+    const isoHoje = isoDateFromDate(new Date());
+    const asg = readVistoriaAssignments();
+    const ins = readVistoriaInspections();
+    return listMotoristasServicoComStatusVistoria(
+      isoHoje,
+      detalheServicoBundle,
+      buildViaturasPorMotoristaMap(asg),
+      ins,
+    );
+  }, [detalheServicoBundle, vistoriaEscalaDataTick]);
 
   const hasMotoristasServicoOuRotina =
     motoristasServicoRotinaHoje.servico.length > 0 || motoristasServicoRotinaHoje.rotina.length > 0;
@@ -888,8 +905,36 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                     <span className={homeFluidCardTitleClass}>Motoristas de Serviço</span>
                     <span className={homeBodyEmphasisClass}>: </span>
                     <span className={homeBodyEmphasisClass}>
-                      {motoristasServicoRotinaHoje.servico.length > 0
-                        ? motoristasServicoRotinaHoje.servico.join(", ")
+                      {motoristasServicoComViaturasHoje.length > 0
+                        ? motoristasServicoComViaturasHoje.map((item, idx) => (
+                            <span key={item.motorista}>
+                              {idx > 0 ? ", " : null}
+                              {item.motorista}
+                              {item.viaturas.length > 0 ? (
+                                <>
+                                  {" "}
+                                  {item.viaturas.map((v) => (
+                                    <span
+                                      key={`${item.motorista}-${v.placa}`}
+                                      className={cn(
+                                        "ml-1 inline-block rounded-md border px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm",
+                                        v.vistoriada
+                                          ? "border-emerald-600/90 bg-emerald-500"
+                                          : "border-red-600/90 bg-red-500",
+                                      )}
+                                      title={
+                                        v.vistoriada
+                                          ? `${v.placa}: vistoria feita`
+                                          : `${v.placa}: vistoria pendente`
+                                      }
+                                    >
+                                      {v.placa}
+                                    </span>
+                                  ))}
+                                </>
+                              ) : null}
+                            </span>
+                          ))
                         : "Nenhum motorista marcado hoje."}
                     </span>
                     <span className={cn(homeFluidCardTitleClass, "mx-2 sm:mx-3")} aria-hidden>
