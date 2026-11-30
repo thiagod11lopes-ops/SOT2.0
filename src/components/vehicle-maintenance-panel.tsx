@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { Check } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useVehicleMaintenance } from "../context/vehicle-maintenance-context";
 import { isoDateToPtBr } from "../lib/dateFormat";
 import { downloadVehicleMaintenancePdf } from "../lib/generateVehicleMaintenancePdf";
 import {
   getRegistroTrocaOleo,
   maiorKmChegadaPorViatura,
-  rotuloStatusAtrasoTrocaOleo,
   statusTrocaOleo,
+  type StatusTrocaOleo,
 } from "../lib/oilMaintenance";
+import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import {
   Table,
@@ -18,6 +20,45 @@ import {
   TableRow,
 } from "./ui/table";
 
+/** Ordem: ambos excedidos → só KM → só tempo → em dia / sem registro. */
+function sortRankManutencao(st: StatusTrocaOleo): number {
+  if (st.temRegistro && st.porKm && st.porPrazo) return 0;
+  if (st.temRegistro && st.porKm) return 1;
+  if (st.temRegistro && st.porPrazo) return 2;
+  return 3;
+}
+
+function StatusChecklistMark({
+  marked,
+  accent,
+  label,
+}: {
+  marked: boolean;
+  accent: "km" | "tempo";
+  label: string;
+}) {
+  return (
+    <span
+      className="inline-flex items-center justify-center"
+      title={marked ? label : `${label}: não`}
+      aria-label={marked ? label : `${label}: não`}
+    >
+      <span
+        className={cn(
+          "flex h-7 w-7 items-center justify-center rounded-md border-2 shadow-sm transition-colors",
+          marked
+            ? accent === "km"
+              ? "border-red-600 bg-red-500 text-white"
+              : "border-orange-600 bg-orange-500 text-white"
+            : "border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 text-transparent",
+        )}
+      >
+        {marked ? <Check className="h-4 w-4 stroke-[2.5]" aria-hidden /> : null}
+      </span>
+    </span>
+  );
+}
+
 export function VehicleMaintenancePanel() {
   const {
     mapa,
@@ -27,6 +68,22 @@ export function VehicleMaintenancePanel() {
     preencherTrocasComKmAtual,
   } = useVehicleMaintenance();
   const [pdfBusy, setPdfBusy] = useState(false);
+
+  const placasOrdenadas = useMemo(() => {
+    return [...placas]
+      .map((placa) => {
+        const kmAtual = maiorKmChegadaPorViatura(departures, placa);
+        const reg = getRegistroTrocaOleo(mapa, placa);
+        const st = statusTrocaOleo(kmAtual, reg);
+        return { placa, kmAtual, reg, st };
+      })
+      .sort((a, b) => {
+        const ra = sortRankManutencao(a.st);
+        const rb = sortRankManutencao(b.st);
+        if (ra !== rb) return ra - rb;
+        return a.placa.localeCompare(b.placa, "pt-BR");
+      });
+  }, [placas, departures, mapa]);
 
   if (placas.length === 0) {
     return (
@@ -79,7 +136,7 @@ export function VehicleMaintenancePanel() {
               if (pdfBusy) return;
               setPdfBusy(true);
               void downloadVehicleMaintenancePdf({
-                placas,
+                placas: placasOrdenadas.map((r) => r.placa),
                 departures,
                 mapaTrocaOleo: mapa,
               })
@@ -102,29 +159,13 @@ export function VehicleMaintenancePanel() {
               <TableHead>Última troca</TableHead>
               <TableHead className="whitespace-nowrap">PRÓXIMA TROCA</TableHead>
               <TableHead className="whitespace-nowrap">TROCA POR TEMPO</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead className="whitespace-nowrap text-center">KM Excedido</TableHead>
+              <TableHead className="whitespace-nowrap text-center">Tempo Excedido</TableHead>
               <TableHead className="min-w-[12rem] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {placas.map((placa) => {
-              const kmAtual = maiorKmChegadaPorViatura(departures, placa);
-              const reg = getRegistroTrocaOleo(mapa, placa);
-              const st = statusTrocaOleo(kmAtual, reg);
-              let statusLabel = "—";
-              let statusClass = "text-[hsl(var(--muted-foreground))]";
-              if (!st.temRegistro) {
-                statusLabel = "Sem registro de troca";
-              } else if (st.atrasado) {
-                statusLabel = rotuloStatusAtrasoTrocaOleo(st.porKm, st.porPrazo);
-                statusClass = st.porPrazo
-                  ? "font-semibold text-orange-700 dark:text-orange-500"
-                  : "font-medium text-red-600";
-              } else {
-                statusLabel = "Em dia";
-                statusClass = "text-emerald-700";
-              }
-
+            {placasOrdenadas.map(({ placa, kmAtual, reg, st }) => {
               const limiteKm =
                 st.kmLimite !== null ? `${st.kmLimite.toLocaleString("pt-BR")} km` : "—";
               const limiteData =
@@ -153,7 +194,20 @@ export function VehicleMaintenancePanel() {
                   </TableCell>
                   <TableCell className="text-sm font-medium tabular-nums">{limiteKm}</TableCell>
                   <TableCell className="text-sm whitespace-nowrap font-medium">{limiteData}</TableCell>
-                  <TableCell className={`text-sm ${statusClass}`}>{statusLabel}</TableCell>
+                  <TableCell className="text-center">
+                    <StatusChecklistMark
+                      marked={Boolean(st.temRegistro && st.porKm)}
+                      accent="km"
+                      label="KM excedido"
+                    />
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <StatusChecklistMark
+                      marked={Boolean(st.temRegistro && st.porPrazo)}
+                      accent="tempo"
+                      label="Tempo excedido"
+                    />
+                  </TableCell>
                   <TableCell className="text-right">
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       <Button type="button" size="sm" variant="outline" onClick={() => setTrocaOleoPlaca(placa)}>

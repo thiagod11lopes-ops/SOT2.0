@@ -4,7 +4,6 @@ import { isoDateToPtBr } from "./dateFormat";
 import {
   getRegistroTrocaOleo,
   maiorKmChegadaPorViatura,
-  rotuloStatusAtrasoTrocaOleo,
   statusTrocaOleo,
   type TrocaOleoRegistro,
 } from "./oilMaintenance";
@@ -23,7 +22,8 @@ export type VehicleMaintenancePdfRow = {
   ultimaTroca: string;
   proximaTrocaKm: string;
   trocaPorTempo: string;
-  status: string;
+  kmExcedido: string;
+  tempoExcedido: string;
 };
 
 export type VehicleMaintenancePdfParams = {
@@ -37,15 +37,6 @@ export function buildVehicleMaintenancePdfRows(params: VehicleMaintenancePdfPara
     const kmAtualNum = maiorKmChegadaPorViatura(params.departures, placa);
     const reg = getRegistroTrocaOleo(params.mapaTrocaOleo, placa);
     const st = statusTrocaOleo(kmAtualNum, reg);
-
-    let statusLabel = "—";
-    if (!st.temRegistro) {
-      statusLabel = "Sem registro de troca";
-    } else if (st.atrasado) {
-      statusLabel = rotuloStatusAtrasoTrocaOleo(st.porKm, st.porPrazo);
-    } else {
-      statusLabel = "Em dia";
-    }
 
     const limiteKm = st.kmLimite !== null ? `${st.kmLimite.toLocaleString("pt-BR")} km` : "—";
     const limiteData =
@@ -61,7 +52,8 @@ export function buildVehicleMaintenancePdfRows(params: VehicleMaintenancePdfPara
       ultimaTroca: ultima,
       proximaTrocaKm: limiteKm,
       trocaPorTempo: limiteData,
-      status: statusLabel,
+      kmExcedido: st.temRegistro && st.porKm ? "Sim" : "Não",
+      tempoExcedido: st.temRegistro && st.porPrazo ? "Sim" : "Não",
     };
   });
 }
@@ -91,7 +83,15 @@ export async function buildVehicleMaintenancePdf(
   const rows = buildVehicleMaintenancePdfRows(params);
 
   const head = [
-    ["Viatura", "KM atual", "Última troca", "Próxima troca (km)", "Troca por tempo", "Status"],
+    [
+      "Viatura",
+      "KM atual",
+      "Última troca",
+      "Próxima troca (km)",
+      "Troca por tempo",
+      "KM Excedido",
+      "Tempo Excedido",
+    ],
   ];
   const body = rows.map((r) => [
     r.viatura,
@@ -99,7 +99,8 @@ export async function buildVehicleMaintenancePdf(
     r.ultimaTroca,
     r.proximaTrocaKm,
     r.trocaPorTempo,
-    r.status,
+    r.kmExcedido,
+    r.tempoExcedido,
   ]);
 
   autoTable(doc, {
@@ -125,12 +126,13 @@ export async function buildVehicleMaintenancePdf(
     margin: { left: margin, right: margin },
     tableWidth: pageW - 2 * margin,
     columnStyles: {
-      0: { cellWidth: 38 },
-      1: { cellWidth: 30 },
-      2: { cellWidth: 50 },
-      3: { cellWidth: 38 },
-      4: { cellWidth: 34 },
-      5: { cellWidth: 52 },
+      0: { cellWidth: 34 },
+      1: { cellWidth: 26 },
+      2: { cellWidth: 44 },
+      3: { cellWidth: 34 },
+      4: { cellWidth: 30 },
+      5: { cellWidth: 28, halign: "center" },
+      6: { cellWidth: 30, halign: "center" },
     },
   });
 
