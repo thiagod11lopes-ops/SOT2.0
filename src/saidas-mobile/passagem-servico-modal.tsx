@@ -48,9 +48,10 @@ export function PassagemServicoModal({
     if (!open) return;
     setModo("sem");
     setTexto(PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO);
+    /** De = dia atual (PDF + assinaturas); Para = dia seguinte. Ex.: 29 → 30. */
     const hoje = getCurrentDatePtBr();
-    setDataPara(hoje);
-    setDataDe(addDaysPtBr(hoje, -1));
+    setDataDe(hoje);
+    setDataPara(addDaysPtBr(hoje, 1));
     setReplaceConfirmOpen(false);
   }, [open]);
 
@@ -77,7 +78,8 @@ export function PassagemServicoModal({
     const motorista =
       (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim() || undefined;
     const rotulo = modo === "sem" ? "Sem ocorrência" : "Com ocorrência";
-    const dataSaida = dataPara.trim() || defaultDatePtBr.trim();
+    /** Grava no dia «De» — o PDF desse dia recebe o texto e as assinaturas dos motoristas com «S». */
+    const dataSaida = dataDe.trim() || defaultDatePtBr.trim();
     return {
       dataSaida,
       tipo: "Ambulância" as const,
@@ -143,7 +145,7 @@ export function PassagemServicoModal({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label htmlFor={dataDeId} className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
-                  De (dia anterior)
+                  De (dia atual)
                 </label>
                 <input
                   id={dataDeId}
@@ -170,7 +172,7 @@ export function PassagemServicoModal({
               </div>
               <div className="space-y-1">
                 <label htmlFor={dataParaId} className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
-                  Para (dia atual)
+                  Para (dia seguinte)
                 </label>
                 <input
                   id={dataParaId}
@@ -197,7 +199,7 @@ export function PassagemServicoModal({
               </div>
             </div>
             <p className="text-xs text-[hsl(var(--muted-foreground))]">
-              Padrão: ontem → hoje. Pode alterar as duas datas.
+              Padrão: hoje → amanhã. O PDF e as assinaturas ficam no dia «De».
             </p>
           </div>
 
@@ -307,7 +309,7 @@ export function PassagemServicoModal({
             <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
               Já existe uma passagem de serviço para o dia{" "}
               <span className="font-semibold text-[hsl(var(--foreground))]">
-                {dataPara.trim() || "selecionado"}
+                {dataDe.trim() || "selecionado"}
               </span>
               . Se confirmar, a passagem anterior será substituída pela nova.
             </p>

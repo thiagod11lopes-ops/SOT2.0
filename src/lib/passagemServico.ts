@@ -18,7 +18,7 @@ export function passagemServicoCorpoTexto(texto: string): string {
 
 /**
  * Passagens de serviço já registadas para o dia `dataSaidaPtBr` (dd/mm/aaaa),
- * tipo Ambulância — a data gravada é a «Para» da passagem.
+ * tipo Ambulância — a data gravada é o dia «De» (PDF + assinaturas).
  */
 export function listPassagensServicoDoDia(
   items: readonly UnlinkedDepartureOccurrence[],

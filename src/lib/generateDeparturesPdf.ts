@@ -373,7 +373,7 @@ function drawPassagemServicoSection(
 
 /**
  * Duas linhas de assinatura lado a lado; abaixo de cada uma, o nome do
- * motorista de serviço do dia anterior ao do PDF (quem passa o serviço — «S» ativa).
+ * motorista de serviço do dia do PDF (marcação «S» ativa — dia «De» da passagem).
  * Sempre desenha o par no PDF de Ambulância (mesmo sem passagem registada).
  */
 function drawMotoristasPassagemSignaturePair(
@@ -438,7 +438,7 @@ export interface DeparturesListPdfParams {
   signatures: DeparturesPdfSignatures;
   /** Ocorrências sem placa — entre tabela e assinatura, alinhadas à esquerda. */
   unlinkedOccurrences?: PdfOccurrenceEntry[];
-  /** Motoristas com «S» no dia anterior ao do PDF (quem passa o serviço — Ambulância). */
+  /** Motoristas com «S» no dia do PDF (dia «De» da passagem — Ambulância). */
   motoristasServicoDoDia?: string[];
 }
 
