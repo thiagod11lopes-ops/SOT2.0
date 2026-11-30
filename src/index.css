@@ -560,12 +560,12 @@ body {
 }
 
 .home-dashboard-departures-panel :is(th, td) {
-  font-size: clamp(0.625rem, 0.38rem + 1.45cqi, 1.0625rem);
+  font-size: 17px;
   line-height: 1.22;
 }
 
 .home-dashboard-font-controlled .home-dashboard-departures-panel :is(th, td) {
-  font-size: calc(clamp(0.625rem, 0.38rem + 1.45cqi, 1.0625rem) * var(--home-card-font-scale, 1));
+  font-size: 17px;
   line-height: 1.22;
 }
 
@@ -647,7 +647,7 @@ body {
 .home-dashboard-font-controlled .home-dashboard-fleet-body .home-dashboard-departures-panel :is(th, td),
 .home-dashboard-font-controlled .home-dashboard-fleet-body :is(th, td, p, li, span),
 .home-dashboard-fleet-body :is(th, td, p, li, span) {
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.22;
 }
 
