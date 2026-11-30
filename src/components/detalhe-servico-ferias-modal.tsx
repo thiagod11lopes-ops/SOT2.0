@@ -7,7 +7,6 @@ import {
   DETALHE_SERVICO_AUSENCIA_TIPO_DEFAULT,
   DETALHE_SERVICO_AUSENCIA_TIPOS,
   resolveAusenciaTipo,
-  type DetalheServicoAusenciaTipo,
 } from "../lib/detalheServicoAusencia";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
@@ -62,9 +61,9 @@ const dateInputClass = cn(
   "focus-visible:border-teal-500/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/20",
 );
 
-const selectClass = cn(
+const tipoInputClass = cn(
   "h-10 w-full min-w-0 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm text-[hsl(var(--foreground))] shadow-sm",
-  "transition-[border-color,box-shadow]",
+  "transition-[border-color,box-shadow] placeholder:text-[hsl(var(--muted-foreground))]",
   "focus-visible:border-teal-500/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/20",
 );
 
@@ -146,11 +145,8 @@ export function DetalheServicoFeriasModal({
         { ...row[1] },
         { ...row[2] },
       ];
-      if (field === "tipo") {
-        copy[slot] = { ...copy[slot], tipo: resolveAusenciaTipo(value) };
-      } else {
-        copy[slot] = { ...copy[slot], [field]: value };
-      }
+      // Tipo: texto livre enquanto digita; normalização no blur / Guardar.
+      copy[slot] = { ...copy[slot], [field]: value };
       return { ...prev, [motorKey]: copy };
     });
   }
@@ -230,7 +226,8 @@ export function DetalheServicoFeriasModal({
                   </span>
                 </div>
                 <p id={descId} className="mt-2 max-w-xl text-sm leading-relaxed text-white/88">
-                  Defina até três períodos por motorista, escolhendo o tipo de ausência. Use{" "}
+                  Defina até três períodos por motorista. O tipo de ausência é editável (texto livre ou
+                  sugestão). Use{" "}
                   <span className="font-semibold text-white">Adicionar período</span> para incluir mais. As datas
                   aplicam-se ao mês{" "}
                   <span className="whitespace-nowrap font-semibold text-white">{monthTitle}</span>.
@@ -312,7 +309,8 @@ export function DetalheServicoFeriasModal({
 
                       <div className="space-y-3 p-4 sm:p-5">
                         {slotsToShow.map((slot) => {
-                          const tipoAtual = resolveAusenciaTipo(triple[slot].tipo);
+                          const tipoAtual = triple[slot].tipo ?? DETALHE_SERVICO_AUSENCIA_TIPO_DEFAULT;
+                          const tipoListId = `ausencia-tipos-${k}-s${slot}`;
                           return (
                             <div
                               key={slot}
@@ -337,25 +335,32 @@ export function DetalheServicoFeriasModal({
                                 >
                                   Tipo de ausência
                                 </label>
-                                <select
+                                <input
                                   id={`ausencia-${k}-s${slot}-tipo`}
-                                  className={selectClass}
+                                  type="text"
+                                  list={tipoListId}
+                                  autoComplete="off"
+                                  spellCheck={false}
+                                  maxLength={48}
+                                  placeholder="Ex.: Férias, Curso, Luto…"
+                                  className={tipoInputClass}
                                   value={tipoAtual}
-                                  onChange={(e) =>
-                                    updateSlot(
-                                      k,
-                                      slot,
-                                      "tipo",
-                                      e.target.value as DetalheServicoAusenciaTipo,
-                                    )
-                                  }
-                                >
+                                  onChange={(e) => updateSlot(k, slot, "tipo", e.target.value)}
+                                  onBlur={() => {
+                                    const resolved = resolveAusenciaTipo(triple[slot].tipo);
+                                    if (resolved !== (triple[slot].tipo ?? "")) {
+                                      updateSlot(k, slot, "tipo", resolved);
+                                    }
+                                  }}
+                                />
+                                <datalist id={tipoListId}>
                                   {DETALHE_SERVICO_AUSENCIA_TIPOS.map((opt) => (
-                                    <option key={opt} value={opt}>
-                                      {opt}
-                                    </option>
+                                    <option key={opt} value={opt} />
                                   ))}
-                                </select>
+                                </datalist>
+                                <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
+                                  Pode escrever livremente ou escolher uma sugestão da lista.
+                                </p>
                               </div>
                               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
                                 <div className="min-w-0 space-y-1.5">

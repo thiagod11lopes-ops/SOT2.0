@@ -17,9 +17,11 @@ export const DETALHE_SERVICO_AUSENCIA_TIPOS = [
   "Instalação",
 ] as const;
 
-export type DetalheServicoAusenciaTipo = (typeof DETALHE_SERVICO_AUSENCIA_TIPOS)[number];
+export type DetalheServicoAusenciaTipo = (typeof DETALHE_SERVICO_AUSENCIA_TIPOS)[number] | string;
 
 export const DETALHE_SERVICO_AUSENCIA_TIPO_DEFAULT: DetalheServicoAusenciaTipo = "Férias";
+
+const AUSENCIA_TIPO_MAX_LEN = 48;
 
 function foldAusenciaKey(value: string): string {
   return value
@@ -29,12 +31,15 @@ function foldAusenciaKey(value: string): string {
     .toLowerCase();
 }
 
-/** Resolve o tipo gravado (inclui dados antigos sem `tipo` e aliases). */
-export function resolveAusenciaTipo(raw: unknown): DetalheServicoAusenciaTipo {
+/**
+ * Resolve o tipo gravado (dados antigos sem `tipo`, aliases e texto livre editável).
+ * Tipos conhecidos são normalizados; qualquer outro texto não vazio é preservado.
+ */
+export function resolveAusenciaTipo(raw: unknown): string {
   const t = typeof raw === "string" ? raw.trim() : "";
   if (!t) return DETALHE_SERVICO_AUSENCIA_TIPO_DEFAULT;
   const fold = foldAusenciaKey(t);
-  const aliases: Record<string, DetalheServicoAusenciaTipo> = {
+  const aliases: Record<string, string> = {
     nupciais: "Núpcias",
     nupcias: "Núpcias",
     lltip: "LLTIP",
@@ -53,7 +58,8 @@ export function resolveAusenciaTipo(raw: unknown): DetalheServicoAusenciaTipo {
   };
   if (aliases[fold]) return aliases[fold];
   const found = DETALHE_SERVICO_AUSENCIA_TIPOS.find((x) => foldAusenciaKey(x) === fold);
-  return found ?? DETALHE_SERVICO_AUSENCIA_TIPO_DEFAULT;
+  if (found) return found;
+  return t.slice(0, AUSENCIA_TIPO_MAX_LEN);
 }
 
 /** Rótulo na grelha / PDF (ex.: «FÉRIAS», «CURSO»). */
@@ -110,7 +116,7 @@ export function getAusenciaRunForDay(
   periods: DetalheServicoFeriasPeriodo[] | undefined,
 ): {
   isAusencia: boolean;
-  tipo: DetalheServicoAusenciaTipo;
+  tipo: string;
   label: string;
   start: number;
   end: number;
