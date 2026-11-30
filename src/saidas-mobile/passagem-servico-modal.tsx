@@ -7,7 +7,10 @@ import {
   normalizeDatePtBrWithCaret,
 } from "../lib/dateFormat";
 import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
-import { PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO } from "../lib/passagemServico";
+import {
+  listPassagensServicoDoDia,
+  PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO,
+} from "../lib/passagemServico";
 import { cn } from "../lib/utils";
 import { Button } from "../components/ui/button";
 import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
@@ -30,14 +33,16 @@ export function PassagemServicoModal({
   motoristaLogado = null,
 }: Props) {
   const titleId = useId();
+  const replaceTitleId = useId();
   const textId = useId();
   const dataDeId = useId();
   const dataParaId = useId();
-  const { addUnlinkedOccurrence } = useUnlinkedOccurrences();
+  const { items, addUnlinkedOccurrence, replaceUnlinkedOccurrences } = useUnlinkedOccurrences();
   const [modo, setModo] = useState<Modo>("sem");
   const [texto, setTexto] = useState(PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO);
   const [dataDe, setDataDe] = useState("");
   const [dataPara, setDataPara] = useState("");
+  const [replaceConfirmOpen, setReplaceConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +51,7 @@ export function PassagemServicoModal({
     const hoje = getCurrentDatePtBr();
     setDataPara(hoje);
     setDataDe(addDaysPtBr(hoje, -1));
+    setReplaceConfirmOpen(false);
   }, [open]);
 
   if (!open) return null;
@@ -60,23 +66,53 @@ export function PassagemServicoModal({
   }
 
   function fechar() {
+    setReplaceConfirmOpen(false);
     onOpenChange(false);
   }
 
-  function confirmar() {
+  function buildPayload() {
     const textoFinal = texto.trim();
-    if (!textoFinal) return;
-    if (!isCompleteDatePtBr(dataDe) || !isCompleteDatePtBr(dataPara)) return;
+    if (!textoFinal) return null;
+    if (!isCompleteDatePtBr(dataDe) || !isCompleteDatePtBr(dataPara)) return null;
     const motorista =
       (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim() || undefined;
     const rotulo = modo === "sem" ? "Sem ocorrência" : "Com ocorrência";
-    addUnlinkedOccurrence({
-      dataSaida: dataPara.trim() || defaultDatePtBr.trim(),
-      tipo: "Ambulância",
+    const dataSaida = dataPara.trim() || defaultDatePtBr.trim();
+    return {
+      dataSaida,
+      tipo: "Ambulância" as const,
       texto: `[Passagem de serviço — ${rotulo} — ${dataDe.trim()} → ${dataPara.trim()}]\n${textoFinal}`,
       motorista,
-    });
+    };
+  }
+
+  function gravarPassagem(replaceIds: readonly string[]) {
+    const payload = buildPayload();
+    if (!payload) return;
+    if (replaceIds.length > 0) {
+      replaceUnlinkedOccurrences(replaceIds, payload);
+    } else {
+      addUnlinkedOccurrence(payload);
+    }
     fechar();
+  }
+
+  function confirmar() {
+    const payload = buildPayload();
+    if (!payload) return;
+    const existentes = listPassagensServicoDoDia(items, payload.dataSaida);
+    if (existentes.length > 0) {
+      setReplaceConfirmOpen(true);
+      return;
+    }
+    gravarPassagem([]);
+  }
+
+  function confirmarSubstituicao() {
+    const payload = buildPayload();
+    if (!payload) return;
+    const existentes = listPassagensServicoDoDia(items, payload.dataSaida);
+    gravarPassagem(existentes.map((e) => e.id));
   }
 
   const datasOk = isCompleteDatePtBr(dataDe) && isCompleteDatePtBr(dataPara);
@@ -88,7 +124,7 @@ export function PassagemServicoModal({
       aria-modal="true"
       aria-labelledby={titleId}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) fechar();
+        if (e.target === e.currentTarget && !replaceConfirmOpen) fechar();
       }}
     >
       <div className="flex max-h-[min(88vh,40rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl">
@@ -250,6 +286,51 @@ export function PassagemServicoModal({
           </Button>
         </div>
       </div>
+
+      {replaceConfirmOpen ? (
+        <div
+          className={cn(MOBILE_MODAL_OVERLAY_CLASS, "z-[530] items-center pt-12")}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={replaceTitleId}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setReplaceConfirmOpen(false);
+          }}
+        >
+          <div
+            className="mt-10 w-full max-w-md rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <h3 id={replaceTitleId} className="text-base font-semibold text-[hsl(var(--foreground))]">
+              Passagem já registada
+            </h3>
+            <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
+              Já existe uma passagem de serviço para o dia{" "}
+              <span className="font-semibold text-[hsl(var(--foreground))]">
+                {dataPara.trim() || "selecionado"}
+              </span>
+              . Se confirmar, a passagem anterior será substituída pela nova.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10 rounded-xl font-medium"
+                onClick={() => setReplaceConfirmOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                className="min-h-10 rounded-xl font-semibold"
+                onClick={confirmarSubstituicao}
+              >
+                Substituir
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

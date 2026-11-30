@@ -34,6 +34,20 @@ type UnlinkedOccurrencesContextValue = {
     rubrica?: string;
     motorista?: string;
   }) => void;
+  /**
+   * Substitui passagens de serviço do dia: remove os ids indicados e grava a nova
+   * ocorrência numa única atualização (evita corrida na nuvem).
+   */
+  replaceUnlinkedOccurrences: (
+    removeIds: readonly string[],
+    add: {
+      dataSaida: string;
+      tipo: DepartureType;
+      texto: string;
+      rubrica?: string;
+      motorista?: string;
+    },
+  ) => void;
   entriesForPdf: (dataSaida: string, tipo: DepartureType) => PdfOccurrenceEntry[];
 };
 
@@ -175,6 +189,51 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
     [bumpLocalMutation, useCloud],
   );
 
+  const replaceUnlinkedOccurrences = useCallback(
+    (
+      removeIds: readonly string[],
+      add: {
+        dataSaida: string;
+        tipo: DepartureType;
+        texto: string;
+        rubrica?: string;
+        motorista?: string;
+      },
+    ) => {
+      const texto = add.texto.trim();
+      const dataSaida = add.dataSaida.trim();
+      if (!texto || !dataSaida) return;
+      const idSet = new Set(removeIds.filter(Boolean));
+      const rubrica = (add.rubrica ?? "").trim();
+      const motorista = (add.motorista ?? "").trim();
+      bumpLocalMutation();
+      setDoc((prev) => {
+        const kept = idSet.size > 0 ? prev.items.filter((i) => !idSet.has(i.id)) : [...prev.items];
+        const nextDoc = {
+          items: [
+            ...kept,
+            {
+              id: newUnlinkedOccurrenceId(),
+              dataSaida,
+              tipo: add.tipo,
+              texto,
+              rubrica,
+              motorista: motorista || undefined,
+              createdAt: Date.now(),
+            },
+          ],
+        };
+        if (useCloud) {
+          void setSotStateDocWithRetry(SOT_STATE_DOC.ocorrenciasDesvinculadas, nextDoc).catch((e) => {
+            console.error("[SOT] Erro ao substituir ocorrência desvinculada na nuvem:", e);
+          });
+        }
+        return nextDoc;
+      });
+    },
+    [bumpLocalMutation, useCloud],
+  );
+
   const entriesForPdf = useCallback(
     (dataSaida: string, tipo: DepartureType): PdfOccurrenceEntry[] => {
       const d = normalizeLegacyDateToPtBr(dataSaida.trim());
@@ -195,9 +254,10 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       items: doc.items,
       initialLoadComplete,
       addUnlinkedOccurrence,
+      replaceUnlinkedOccurrences,
       entriesForPdf,
     }),
-    [doc.items, initialLoadComplete, addUnlinkedOccurrence, entriesForPdf],
+    [doc.items, initialLoadComplete, addUnlinkedOccurrence, replaceUnlinkedOccurrences, entriesForPdf],
   );
 
   return (
