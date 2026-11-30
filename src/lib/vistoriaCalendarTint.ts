@@ -129,8 +129,8 @@ export type PendenciaVistoriaPorDia = {
 };
 
 /**
- * Pendências de vistoria dos `dias` calendário anteriores a `referenceDate` (exclui o próprio dia).
- * Ordem: mais recente primeiro (ontem → …).
+ * Pendências de vistoria dos últimos `dias` calendário a partir de `referenceDate` (inclui o próprio dia).
+ * Ordem: mais recente primeiro (hoje → ontem → …).
  */
 export function listPendenciasVistoriaUltimosDiasAnteriores(
   referenceDate: Date,
@@ -141,7 +141,7 @@ export function listPendenciasVistoriaUltimosDiasAnteriores(
 ): PendenciaVistoriaPorDia[] {
   if (!bundle || dias <= 0) return [];
   const out: PendenciaVistoriaPorDia[] = [];
-  for (let offset = 1; offset <= dias; offset++) {
+  for (let offset = 0; offset < dias; offset++) {
     const d = new Date(
       referenceDate.getFullYear(),
       referenceDate.getMonth(),

@@ -630,13 +630,31 @@ body {
   line-height: 1.32;
 }
 
-/* Card "Motoristas de Serviço e Rotina": 20% menor que os demais cards fluidos. */
-.home-dashboard-motoristas-card .home-dashboard-fluid-card-title {
-  font-size: calc(clamp(0.975rem, 0.576rem + 1.44cqi, 1.35rem) * var(--home-card-font-scale, 1) * 0.8);
+/*
+ * Faixa frota (Sem vistoria / Inoperantes / Óleo / Oficina):
+ * mesmo tamanho de letra da tabela Saídas administrativas.
+ * Usa o container da home (não o cartão estreito) para o cqi coincidir.
+ */
+.home-dashboard-font-controlled {
+  container-type: inline-size;
 }
 
-.home-dashboard-motoristas-card :is(p:not(.home-dashboard-fluid-card-title), li, span) {
-  font-size: calc(clamp(0.825rem, 0.48rem + 1.5cqi, 1.275rem) * var(--home-card-font-scale, 1) * 0.8);
+.home-dashboard-fleet-body .home-dashboard-departures-panel {
+  container-type: normal;
+}
+
+/* 15px fixo — prevalece sobre `.home-dashboard-departures-panel` (Saídas administrativas). */
+.home-dashboard-font-controlled .home-dashboard-fleet-body .home-dashboard-departures-panel :is(th, td),
+.home-dashboard-font-controlled .home-dashboard-fleet-body :is(th, td, p, li, span),
+.home-dashboard-fleet-body :is(th, td, p, li, span) {
+  font-size: 15px;
+  line-height: 1.22;
+}
+
+/* Card "Motoristas de Serviço e Rotina": 20px fixo (igual títulos da faixa frota). */
+.home-dashboard-motoristas-card .home-dashboard-fluid-card-title,
+.home-dashboard-motoristas-card :is(p, li, span) {
+  font-size: 20px;
   line-height: 1.32;
 }
 
