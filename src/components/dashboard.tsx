@@ -644,7 +644,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                       className={cn(
                                         "whitespace-nowrap tabular-nums",
                                         passagemEmFalta &&
-                                          "font-semibold text-orange-600 dark:text-orange-400",
+                                          "inline-block shrink-0 rounded-md border border-orange-600/90 bg-orange-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm",
                                       )}
                                       title={
                                         passagemEmFalta
