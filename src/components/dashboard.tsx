@@ -807,7 +807,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                     </div>
                     <div className="relative min-h-0 flex-1">
                       <img
-                        src="/ambulancia-oficina.png"
+                        src={`${import.meta.env.BASE_URL}ambulancia-oficina.png`}
                         alt=""
                         aria-hidden
                         className="pointer-events-none absolute inset-0 h-full w-full object-contain object-center"
