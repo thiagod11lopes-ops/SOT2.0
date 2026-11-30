@@ -20,7 +20,10 @@ import {
   getRdvPlacasPorSituacaoForDate,
   RDV_STORAGE_EVENT,
 } from "../lib/relatorioDiarioViaturasStorage";
-import { getCurrentDatePtBr, isDepartureDateSameLocalDay } from "../lib/dateFormat";
+import { getCurrentDatePtBr, isDepartureDateSameLocalDay, isoDateToPtBr } from "../lib/dateFormat";
+import { listPassagensServicoDoDia } from "../lib/passagemServico";
+import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
+import type { UnlinkedDepartureOccurrence } from "../types/unlinkedOccurrence";
 import {
   buildViaturasPorMotoristaMap,
   listPendenciasVistoriaEscalaSComPlacas,
@@ -162,10 +165,25 @@ function isoDateFromDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Dias anteriores a hoje sem passagem de serviço registada (dia «De») —
+ * a data ao lado de «Viaturas» fica laranja.
+ */
+function faltaPassagemServicoDiaAnterior(
+  isoDia: string,
+  isoHoje: string,
+  unlinkedItems: readonly UnlinkedDepartureOccurrence[],
+): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDia) || isoDia >= isoHoje) return false;
+  const ptBr = isoDateToPtBr(isoDia);
+  return listPassagensServicoDoDia(unlinkedItems, ptBr).length === 0;
+}
+
 export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegistro> }) {
   const { setActiveTab, requestFleetManutencoesTab, requestAvisosFainasGeraisOpen } = useAppTab();
   const { items } = useCatalogItems();
   const { departures } = useDepartures();
+  const { items: unlinkedOccurrenceItems } = useUnlinkedOccurrences();
   /** Na home não entram saídas canceladas (mantêm-se nas listas por tipo). */
   const departuresAtivas = useMemo(
     () => departures.filter((d) => d.cancelada !== true),
@@ -603,7 +621,14 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                 </CardHeader>
                 <CardContent className={homeAtrasoAndamentoCompactContentClass}>
                   <div className="home-dashboard-fleet-body space-y-3">
-                    {pendenciasVistoriaUltimos3Dias.map((dia) => (
+                    {pendenciasVistoriaUltimos3Dias.map((dia) => {
+                      const isoHoje = isoDateFromDate(new Date());
+                      const passagemEmFalta = faltaPassagemServicoDiaAnterior(
+                        dia.iso,
+                        isoHoje,
+                        unlinkedOccurrenceItems,
+                      );
+                      return (
                       <div key={dia.iso} className="min-w-0">
                         <div className="home-dashboard-departures-panel overflow-visible rounded-md border border-[hsl(var(--border))]">
                           <Table wrapperClassName="overflow-visible">
@@ -615,7 +640,18 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                 <TableHead className={cn("w-[45%]", homeCompactHeadClass)}>
                                   <span className="inline-flex w-full items-baseline justify-between gap-2">
                                     <span>Viaturas</span>
-                                    <span className="whitespace-nowrap tabular-nums">
+                                    <span
+                                      className={cn(
+                                        "whitespace-nowrap tabular-nums",
+                                        passagemEmFalta &&
+                                          "font-semibold text-orange-600 dark:text-orange-400",
+                                      )}
+                                      title={
+                                        passagemEmFalta
+                                          ? "Passagem de serviço não registada neste dia"
+                                          : undefined
+                                      }
+                                    >
                                       {formatIsoDatePtBrShort(dia.iso)}
                                     </span>
                                   </span>
@@ -650,7 +686,8 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                           </Table>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
