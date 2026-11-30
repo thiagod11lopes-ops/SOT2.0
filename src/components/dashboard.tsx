@@ -272,9 +272,9 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
   );
   const [draggingInoperanteKey, setDraggingInoperanteKey] = useState<string | null>(null);
 
-  const placasInoperantesOrdenadas = useMemo(
-    () => applyHomeInoperantesOrder(placasInoperantesRdv, inoperantesOrder),
-    [placasInoperantesRdv, inoperantesOrder],
+  const placasInoperantesOrdenadas = applyHomeInoperantesOrder(
+    placasInoperantesRdv,
+    inoperantesOrder,
   );
 
   function handleInoperanteReorder(fromPlaca: string, toPlaca: string) {
