@@ -140,6 +140,35 @@ function formatListaNomesPt(nomes: readonly string[]): string {
   return `${limpos.slice(0, -1).join(", ")} e ${limpos[limpos.length - 1]}`;
 }
 
+/**
+ * Texto mostrado no recebimento: se várias passagens tiverem o mesmo corpo
+ * (ex.: texto padrão sem ocorrência), mostra uma vez com os nomes; se forem
+ * diferentes, lista cada bloco.
+ */
+export function formatTextosPassagensParaRecebimento(
+  passagens: readonly UnlinkedDepartureOccurrence[],
+): string {
+  type Grupo = { corpo: string; nomes: string[] };
+  const grupos: Grupo[] = [];
+  for (const p of passagens) {
+    const corpo = (passagemServicoCorpoTexto(p.texto) || p.texto.trim()).trim();
+    if (!corpo) continue;
+    const quem = (p.motorista ?? "").trim();
+    const existente = grupos.find((g) => g.corpo === corpo);
+    if (existente) {
+      if (quem && !existente.nomes.includes(quem)) existente.nomes.push(quem);
+    } else {
+      grupos.push({ corpo, nomes: quem ? [quem] : [] });
+    }
+  }
+  return grupos
+    .map((g) => {
+      const lista = formatListaNomesPt(g.nomes);
+      return lista ? `— ${lista} —\n${g.corpo}` : g.corpo;
+    })
+    .join("\n\n");
+}
+
 /** Mensagem exibida quando o motorista que entra tenta registar sem passagem do plantão anterior. */
 export function mensagemBloqueioPassagemServicoPendente(
   motoristasPlantaoAnterior: readonly string[] = [],

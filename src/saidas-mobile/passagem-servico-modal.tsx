@@ -15,6 +15,7 @@ import {
   listPassagensServicoDoDia,
   listPassagensServicoDoMotoristaNoDia,
   mensagemBloqueioPassagemServicoPendente,
+  formatTextosPassagensParaRecebimento,
   motoristaJaConfirmouRecebimentoNoDia,
   passagemServicoCorpoTexto,
   PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO,
@@ -252,14 +253,12 @@ export function PassagemServicoModal({
   }
 
   const datasOk = isCompleteDatePtBr(dataDe) && isCompleteDatePtBr(dataPara);
-  const textoRecebimento = passagensRecebimento
-    .map((p) => {
-      const corpo = passagemServicoCorpoTexto(p.texto) || p.texto.trim();
-      const quem = (p.motorista ?? "").trim();
-      return quem ? `— ${quem} —\n${corpo}` : corpo;
-    })
-    .filter(Boolean)
-    .join("\n\n");
+  const textoRecebimento = formatTextosPassagensParaRecebimento(passagensRecebimento);
+  const textosRecebimentoUnicos = new Set(
+    passagensRecebimento
+      .map((p) => (passagemServicoCorpoTexto(p.texto) || p.texto.trim()).trim())
+      .filter(Boolean),
+  ).size;
   const jaRecebeu = motoristaNome
     ? motoristaJaConfirmouRecebimentoNoDia(items, dataDe, motoristaNome)
     : false;
@@ -543,7 +542,7 @@ export function PassagemServicoModal({
             ) : (
               <div className="space-y-2">
                 <p className="text-sm font-semibold text-[hsl(var(--foreground))]">
-                  {passagensRecebimento.length > 1 ? "Textos das passagens" : "Texto da passagem"}
+                  {textosRecebimentoUnicos > 1 ? "Textos das passagens" : "Texto da passagem"}
                 </p>
                 <div className="max-h-[min(40vh,18rem)] overflow-y-auto rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-3 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))] whitespace-pre-wrap">
                   {textoRecebimento || "—"}
