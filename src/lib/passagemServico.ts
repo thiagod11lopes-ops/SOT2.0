@@ -193,7 +193,10 @@ export function alertIfRegistroBloqueadoPorPassagemPendente(
 
 export type PassagemChecklistPessoa = {
   motorista: string;
-  feito: boolean;
+  /** Confirmou passagem (checklist azul). */
+  passou: boolean;
+  /** Confirmou recebimento (checklist verde). */
+  recebeu: boolean;
 };
 
 export type SituacaoPassagemDia =
@@ -249,8 +252,8 @@ function situacaoPassagemDia(
   if (saem.length === 0 && entram.length === 0) {
     return { situacao: "sem_escala", situacaoLabel: "Sem escala" };
   }
-  const nPassou = saem.filter((p) => p.feito).length;
-  const nRecebeu = entram.filter((p) => p.feito).length;
+  const nPassou = saem.filter((p) => p.passou).length;
+  const nRecebeu = entram.filter((p) => p.recebeu).length;
   const todosPassaram = saem.length > 0 && nPassou === saem.length;
   const todosReceberam = entram.length > 0 && nRecebeu === entram.length;
 
@@ -299,21 +302,26 @@ export function buildResumoPassagensUltimosDias(
     const passagens = listPassagensServicoDoDia(unlinkedItems, ptDe);
     const { keys: passouKeys, legadoSemNome } = keysMotoristasQuePassaram(passagens);
     const recebeuKeys = keysMotoristasQueReceberam(passagens);
+    const passouDe = (key: string) =>
+      passouKeys.has(key) || (legadoSemNome && passagens.length > 0 && passouKeys.size === 0);
     const saem: PassagemChecklistPessoa[] = saemNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
-      const feito =
-        passouKeys.has(key) || (legadoSemNome && passagens.length > 0 && passouKeys.size === 0);
-      return { motorista, feito };
+      return {
+        motorista,
+        passou: passouDe(key),
+        recebeu: recebeuKeys.has(key),
+      };
     });
     // Recebimento só conta se a passagem do plantão estiver completa (ou legado sem nomes).
     const passagemCompleta =
-      saem.length === 0
-        ? passagens.length > 0
-        : saem.every((p) => p.feito);
+      saem.length === 0 ? passagens.length > 0 : saem.every((p) => p.passou);
     const entram: PassagemChecklistPessoa[] = entramNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
-      const feito = passagemCompleta && recebeuKeys.has(key);
-      return { motorista, feito };
+      return {
+        motorista,
+        passou: passouDe(key),
+        recebeu: passagemCompleta && recebeuKeys.has(key),
+      };
     });
     const { situacao, situacaoLabel } = situacaoPassagemDia(saem, entram);
     out.push({

@@ -741,22 +741,71 @@ body {
   gap: 0.28rem;
 }
 
+.home-passagem-checks {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.14rem;
+}
+
 .home-passagem-check {
   display: inline-flex;
-  height: 0.72rem;
-  width: 0.72rem;
+  height: 0.85rem;
+  min-width: 0.85rem;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border: 1px solid hsl(var(--border));
   border-radius: 0.15rem;
-  background: hsl(var(--background));
+  padding: 0 0.1rem;
+  line-height: 1;
 }
 
-.home-passagem-check--done {
-  border-color: rgb(5 150 105 / 0.75);
+.home-passagem-check-letter {
+  font-size: 8px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0;
+  line-height: 1 !important;
+}
+
+/* Passagem — azul (P) */
+.home-passagem-check--passagem {
+  border-color: rgb(37 99 235 / 0.5);
+  background: rgb(239 246 255);
+  color: rgb(37 99 235) !important;
+}
+
+.home-passagem-check--passagem .home-passagem-check-letter {
+  color: rgb(37 99 235) !important;
+}
+
+.home-passagem-check--passagem.is-done {
+  border-color: rgb(37 99 235 / 0.9);
+  background: rgb(37 99 235);
+}
+
+.home-passagem-check--passagem.is-done .home-passagem-check-letter {
+  color: #fff !important;
+}
+
+/* Recebimento — verde (R) */
+.home-passagem-check--recebimento {
+  border-color: rgb(5 150 105 / 0.5);
+  background: rgb(236 253 245);
+  color: rgb(5 150 105) !important;
+}
+
+.home-passagem-check--recebimento .home-passagem-check-letter {
+  color: rgb(5 150 105) !important;
+}
+
+.home-passagem-check--recebimento.is-done {
+  border-color: rgb(5 150 105 / 0.9);
   background: rgb(16 185 129);
-  color: white;
+}
+
+.home-passagem-check--recebimento.is-done .home-passagem-check-letter {
+  color: #fff !important;
 }
 
 .home-passagem-name {
@@ -771,21 +820,6 @@ body {
 .home-passagem-empty {
   color: hsl(var(--muted-foreground)) !important;
   font-weight: 500 !important;
-}
-
-.home-passagem-status {
-  display: inline-flex;
-  max-width: 100%;
-  align-items: center;
-  border-radius: 0.25rem;
-  padding: 0.1rem 0.35rem;
-  font-size: 9.5px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.01em;
-  line-height: 1.2 !important;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .home-passagem-chip-label {

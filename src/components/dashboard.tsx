@@ -1,6 +1,5 @@
 import {
   Building2,
-  Check,
   ClipboardList,
   Droplets,
   GripVertical,
@@ -26,7 +25,6 @@ import {
   buildResumoPassagensUltimosDias,
   listPassagensServicoDoDia,
   type PassagemChecklistPessoa,
-  type SituacaoPassagemDia,
 } from "../lib/passagemServico";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import type { UnlinkedDepartureOccurrence } from "../types/unlinkedOccurrence";
@@ -177,50 +175,50 @@ function isoDateFromDate(date: Date): string {
 
 type StatusPassagemDiaHome = "ok" | "sem_passagem" | "sem_recebimento";
 
-function badgeClassSituacaoPassagem(situacao: SituacaoPassagemDia): string {
-  switch (situacao) {
-    case "completo":
-      return "border-emerald-600/35 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300";
-    case "recebimento_parcial":
-    case "passagem_parcial":
-      return "border-orange-500/40 bg-orange-500/10 text-orange-800 dark:text-orange-300";
-    case "aguardando_recebimento":
-      return "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200";
-    case "ninguem_passou":
-      return "border-orange-600/60 bg-orange-500/90 text-white";
-    case "sem_escala":
-    default:
-      return "border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 text-[hsl(var(--muted-foreground))]";
-  }
-}
-
 function PassagemChecklistNomes({
   pessoas,
   emptyLabel,
-  feitoLabel,
-  pendenteLabel,
 }: {
   pessoas: readonly PassagemChecklistPessoa[];
   emptyLabel: string;
-  feitoLabel: string;
-  pendenteLabel: string;
 }) {
   if (pessoas.length === 0) {
     return <span className="home-passagem-empty">{emptyLabel}</span>;
   }
   return (
     <ul className="home-passagem-checklist">
-      {pessoas.map((p) => (
-        <li key={p.motorista} className="home-passagem-checklist-item" title={`${p.motorista} — ${p.feito ? feitoLabel : pendenteLabel}`}>
-          <span
-            className={cn("home-passagem-check", p.feito && "home-passagem-check--done")}
-            aria-label={`${p.motorista}: ${p.feito ? feitoLabel : pendenteLabel}`}
-          >
-            {p.feito ? <Check className="h-2 w-2" strokeWidth={3.5} aria-hidden /> : null}
-          </span>
-          <span className="home-passagem-name">{p.motorista}</span>
-        </li>
-      ))}
+      {pessoas.map((p) => {
+        const tip = [
+          p.motorista,
+          p.passou ? "Passagem: sim" : "Passagem: não",
+          p.recebeu ? "Recebimento: sim" : "Recebimento: não",
+        ].join(" · ");
+        return (
+          <li key={p.motorista} className="home-passagem-checklist-item" title={tip}>
+            <span className="home-passagem-checks">
+              <span
+                className={cn("home-passagem-check home-passagem-check--passagem", p.passou && "is-done")}
+                aria-label={`${p.motorista}: passagem ${p.passou ? "confirmada" : "pendente"}`}
+                title="P — Passagem"
+              >
+                <span className="home-passagem-check-letter" aria-hidden>
+                  P
+                </span>
+              </span>
+              <span
+                className={cn("home-passagem-check home-passagem-check--recebimento", p.recebeu && "is-done")}
+                aria-label={`${p.motorista}: recebimento ${p.recebeu ? "confirmado" : "pendente"}`}
+                title="R — Recebimento"
+              >
+                <span className="home-passagem-check-letter" aria-hidden>
+                  R
+                </span>
+              </span>
+            </span>
+            <span className="home-passagem-name">{p.motorista}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -875,7 +873,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                     )}
                   >
                     <CardTitle className={cn(homeCardTitleClass, homeFleetCardTitleClass)}>
-                      Passagem de serviço
+                      Passagem de SVC últimos 3 dias
                     </CardTitle>
                     <Button
                       type="button"
@@ -942,10 +940,9 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                       >
                         <TableHeader>
                           <TableRow className="hover:bg-transparent">
-                            <TableHead className="w-[18%]">Período</TableHead>
-                            <TableHead className="w-[29%]">Saiu</TableHead>
-                            <TableHead className="w-[29%]">Entrou</TableHead>
-                            <TableHead className="w-[24%]">Status</TableHead>
+                            <TableHead className="w-[22%]">Período</TableHead>
+                            <TableHead className="w-[39%]">Saiu</TableHead>
+                            <TableHead className="w-[39%]">Entrou</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -961,28 +958,10 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                 </span>
                               </TableCell>
                               <TableCell className="align-top">
-                                <PassagemChecklistNomes
-                                  pessoas={dia.saem}
-                                  emptyLabel="—"
-                                  feitoLabel="Passou"
-                                  pendenteLabel="Não passou"
-                                />
+                                <PassagemChecklistNomes pessoas={dia.saem} emptyLabel="—" />
                               </TableCell>
                               <TableCell className="align-top">
-                                <PassagemChecklistNomes
-                                  pessoas={dia.entram}
-                                  emptyLabel="—"
-                                  feitoLabel="Recebeu"
-                                  pendenteLabel="Não recebeu"
-                                />
-                              </TableCell>
-                              <TableCell className="align-top">
-                                <span
-                                  className={cn("home-passagem-status", badgeClassSituacaoPassagem(dia.situacao))}
-                                  title={dia.situacaoLabel}
-                                >
-                                  {dia.situacaoLabel}
-                                </span>
+                                <PassagemChecklistNomes pessoas={dia.entram} emptyLabel="—" />
                               </TableCell>
                             </TableRow>
                           ))}
