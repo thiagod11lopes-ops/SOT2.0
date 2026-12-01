@@ -3,7 +3,6 @@ import {
   ClipboardList,
   Droplets,
   GripVertical,
-  Sparkles,
   Users,
   Wrench,
 } from "lucide-react";
@@ -12,7 +11,6 @@ import { useAvisos } from "../context/avisos-context";
 import { useAppTab } from "../context/app-tab-context";
 import { useCatalogItems } from "../context/catalog-items-context";
 import { useDepartures } from "../context/departures-context";
-import { useLimpezaPendente } from "../context/limpeza-pendente-context";
 import {
   getLatestPersistedRdvIsoDateForOperationalSnapshot,
   getRdvPlacasNaOficinaComObservacaoForDate,
@@ -134,6 +132,14 @@ const HOME_DASHBOARD_FONT_SCALE_STORAGE_KEY = "sot-home-dashboard-font-scale-v1"
 /** Textos de corpo / listas / vazios: mesma cor e peso das células. */
 const homeBodyEmphasisClass = "font-bold text-[hsl(var(--primary))]";
 
+/** Placas da vistoria (últimos 3 dias) — tamanho de referência. */
+const homeVistoriaPlacaBadgeClass =
+  "inline-block shrink-0 rounded-md border border-red-600/90 bg-red-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm";
+
+/** Mesmo tamanho das placas de vistoria; estilo neutro para oficina / destacadas. */
+const homeFrotaPlacaBadgeClass =
+  "inline-block shrink-0 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-1.5 py-0.5 font-mono text-[0.85em] font-semibold leading-none text-[hsl(var(--foreground))] shadow-sm";
+
 /** Minutos desde meia-noite; inválido/vazio ordena por último (igual às abas de saídas). */
 function sortKeyHoraSaida(hora: string): number {
   const parsed = parseHhMm(hora);
@@ -229,7 +235,6 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
     () => departures.filter((d) => d.cancelada !== true),
     [departures],
   );
-  const { placas: placasPendenciaLimpeza, isPendente, setPendente } = useLimpezaPendente();
   const { fainasLinhas, alarmesDiarios, notificacaoVistoriaAtivo, notificacaoVistoriaHora } = useAvisos();
   const placasCatalogo = useMemo(
     () => viaturasCatalogoUnicas(items.viaturasAdministrativas, items.ambulancias),
@@ -248,7 +253,6 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
   }, [placasCatalogo, departuresAtivas, mapaOleo]);
   /** Atualiza saídas administrativas, alarmes e atraso quando o relógio avança (30s para o card de alarme aproximar-se do minuto configurado). */
   const [rdvOficinaTick, setRdvOficinaTick] = useState(0);
-  const [limpezaModalOpen, setLimpezaModalOpen] = useState(false);
   const [dashboardFontScale, setDashboardFontScale] = useState(() => {
     if (typeof window === "undefined") return 1;
     const raw = window.localStorage.getItem(HOME_DASHBOARD_FONT_SCALE_STORAGE_KEY);
@@ -431,7 +435,6 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
     motoristasServicoRotinaHoje.servico.length > 0 || motoristasServicoRotinaHoje.rotina.length > 0;
   const showSaidasAdministrativasHoje = saidasAdministrativasHoje.length > 0;
   const showTrocasOleoHome = linhasOleoCardPorKm.length > 0;
-  const showPendenciaLimpeza = placasPendenciaLimpeza.length > 0;
   const showFainasGerais = fainasLinhas.length > 0;
   const showOficinaDestacadas =
     placasNaOficina.length > 0 || placasDestacadasRdv.length > 0;
@@ -686,7 +689,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                       {p.viaturasNaoVistoriadas.map((placa) => (
                                         <span
                                           key={`${dia.iso}-${p.motorista}-${placa}`}
-                                          className="inline-block shrink-0 rounded-md border border-red-600/90 bg-red-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm"
+                                          className={homeVistoriaPlacaBadgeClass}
                                           title={`${placa}: vistoria não feita`}
                                         >
                                           {placa}
@@ -822,70 +825,44 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
             {showOficinaLimpezaCard ? (
               <div className={homeFleetFollowSlotClass}>
                 <Card className={homeFleetFollowCardClass}>
-                  <CardHeader
-                    className={cn(
-                      "flex shrink-0 flex-row items-start justify-end space-y-0",
-                      homeAtrasoAndamentoCompactHeaderClass,
-                    )}
-                  >
-                    <CardTitle className="sr-only">Passagens de Serviço</CardTitle>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className={cn(homeAtrasoAndamentoCompactIconWrapClass, "h-auto p-1.5")}
-                      onClick={() => setLimpezaModalOpen(true)}
-                      aria-label="Marcar pendência de limpeza por viatura"
-                    >
-                      <Sparkles className={homeAtrasoAndamentoCompactIconClass} />
-                    </Button>
-                  </CardHeader>
-                  <CardContent className={cn(homeFleetFollowContentClass, "gap-1.5 overflow-hidden")}>
-                    {showOficinaDestacadas || showPendenciaLimpeza ? (
-                      <div className="home-passagem-oficina-chips shrink-0 space-y-1.5 overflow-visible pr-0.5">
+                  <CardContent className={cn(homeFleetFollowContentClass, "gap-2 overflow-hidden pt-2")}>
+                    {showOficinaDestacadas ? (
+                      <div className="home-dashboard-fleet-body home-passagem-meta shrink-0 space-y-2.5 overflow-visible pr-0.5">
                         {placasNaOficina.length > 0 ? (
-                          <div className="space-y-1">
+                          <section className="home-passagem-meta-block space-y-1.5">
                             <p className={cn(homeCardTitleClass, homeFleetCardTitleClass, "home-passagem-section-title")}>
                               VTR na Oficina
                             </p>
-                            <ul className="flex flex-wrap gap-1">
+                            <ul className="flex flex-wrap items-center gap-1">
                               {placasNaOficina.map(({ placa, observacao }) => {
                                 const tip = observacao.trim();
                                 return (
-                                  <li
-                                    key={`fleet-of-${placa}`}
-                                    title={tip || undefined}
-                                    className={cn("home-passagem-chip", tip && "cursor-help")}
-                                  >
-                                    {placa}
+                                  <li key={`fleet-of-${placa}`}>
+                                    <span
+                                      title={tip || undefined}
+                                      className={cn(homeFrotaPlacaBadgeClass, tip && "cursor-help")}
+                                    >
+                                      {placa}
+                                    </span>
                                   </li>
                                 );
                               })}
                             </ul>
-                          </div>
+                          </section>
                         ) : null}
                         {placasDestacadasRdv.length > 0 ? (
-                          <div className="space-y-1">
-                            <p className="home-passagem-chip-label">Destacadas</p>
-                            <ul className="flex flex-wrap gap-1">
+                          <section className="home-passagem-meta-block space-y-1.5">
+                            <p className={cn(homeCardTitleClass, homeFleetCardTitleClass, "home-passagem-section-title")}>
+                              Destacadas
+                            </p>
+                            <ul className="flex flex-wrap items-center gap-1">
                               {placasDestacadasRdv.map((placa) => (
-                                <li key={`fleet-dest-${placa}`} className="home-passagem-chip">
-                                  {placa}
+                                <li key={`fleet-dest-${placa}`}>
+                                  <span className={homeFrotaPlacaBadgeClass}>{placa}</span>
                                 </li>
                               ))}
                             </ul>
-                          </div>
-                        ) : null}
-                        {showPendenciaLimpeza ? (
-                          <div className="space-y-1">
-                            <p className="home-passagem-chip-label">Limpeza</p>
-                            <ul className="flex flex-wrap gap-1">
-                              {placasPendenciaLimpeza.map((placa) => (
-                                <li key={`fleet-limp-${placa}`} className="home-passagem-chip">
-                                  {placa}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
+                          </section>
                         ) : null}
                       </div>
                     ) : null}
@@ -1009,66 +986,6 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
         ) : null}
       </section>
 
-      {limpezaModalOpen ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dashboard-limpeza-title"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setLimpezaModalOpen(false);
-          }}
-        >
-          <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl">
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[hsl(var(--border))] px-4 py-3">
-              <h2
-                id="dashboard-limpeza-title"
-                className="text-lg font-semibold text-[hsl(var(--foreground))]"
-              >
-                Pendência de limpeza
-              </h2>
-              <Button type="button" variant="default" size="sm" onClick={() => setLimpezaModalOpen(false)}>
-                Fechar
-              </Button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              <p className="mb-3 text-sm text-[hsl(var(--muted-foreground))]">
-                Marque as viaturas que devem aparecer no card <strong>Viaturas com pendência de limpeza</strong> na
-                página inicial. O mesmo estado é usado em <strong>Frota e Pessoal</strong> → Cadastrar Viatura.
-              </p>
-              {placasCatalogo.length === 0 ? (
-                <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                  Cadastre viaturas em <strong>Frota e Pessoal</strong> para listá-las aqui.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {placasCatalogo.map((placa) => (
-                    <li
-                      key={placa}
-                      className="flex items-center gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.15)] px-3 py-2"
-                    >
-                      <input
-                        id={`dashboard-limpeza-${placa}`}
-                        type="checkbox"
-                        checked={isPendente(placa)}
-                        onChange={(e) => setPendente(placa, e.target.checked)}
-                        className="h-4 w-4 shrink-0 rounded border-[hsl(var(--border))]"
-                        aria-label={`Pendência de limpeza para ${placa}`}
-                      />
-                      <label
-                        htmlFor={`dashboard-limpeza-${placa}`}
-                        className="min-w-0 flex-1 cursor-pointer font-mono text-sm text-[hsl(var(--foreground))]"
-                      >
-                        {placa}
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : null}
       {vistoriaProblemaModalKey !== null ? (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
           <Card className="w-full max-w-lg border-[hsl(var(--primary))]/25 shadow-2xl">

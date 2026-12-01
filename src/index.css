@@ -871,33 +871,27 @@ body {
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
 }
 
-.home-passagem-chip-label {
-  margin: 0 0 0.15rem;
-  font-size: 9.5px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: hsl(var(--muted-foreground)) !important;
-  text-shadow: none !important;
+.home-passagem-meta {
+  padding-bottom: 0.15rem;
+  border-bottom: 1px solid hsl(var(--border) / 0.55);
 }
 
-.home-passagem-chip {
-  border-radius: 0.25rem;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--muted) / 0.55);
-  padding: 0.05rem 0.35rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10px !important;
+.home-passagem-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.65rem 0.85rem;
+}
+
+.home-passagem-meta-block .home-passagem-section-title {
+  margin-bottom: 0.15rem;
+}
+
+/* Placas da meta: não deixar o 17px da faixa frota ser reduzido por regras antigas de chip. */
+.home-passagem-meta li > span {
+  font-size: 0.85em !important;
+  line-height: 1 !important;
   font-weight: 600 !important;
-  line-height: 1.2 !important;
-  color: hsl(var(--foreground)) !important;
   text-shadow: none !important;
-}
-
-.home-passagem-oficina-chips .home-passagem-chip,
-.home-passagem-oficina-chips .home-passagem-chip-label {
-  font-size: 10px !important;
-  line-height: 1.2 !important;
 }
 
 /* Card "Motoristas de Serviço e Rotina": 20px fixo (igual títulos da faixa frota). */
