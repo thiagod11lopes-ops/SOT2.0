@@ -326,23 +326,43 @@ function drawUnlinkedOccurrenceBlock(
   return y + blockH + 1.5;
 }
 
+/** Agrupa passagens com o mesmo corpo (ex.: texto padrão sem ocorrência). */
+function groupPassagemEntriesByCorpo(
+  entries: PdfOccurrenceEntry[],
+): Array<{ corpo: string; rubricas: string[] }> {
+  const grupos: Array<{ corpo: string; rubricas: string[] }> = [];
+  for (const entry of entries) {
+    const corpo = (passagemServicoCorpoTexto(entry.texto) || entry.texto.trim()).trim();
+    if (!corpo) continue;
+    const rub = (entry.rubrica ?? "").trim();
+    const existente = grupos.find((g) => g.corpo === corpo);
+    if (existente) {
+      if (rub) existente.rubricas.push(rub);
+    } else {
+      grupos.push({ corpo, rubricas: rub ? [rub] : [] });
+    }
+  }
+  return grupos;
+}
+
 function estimatePassagemServicoSectionHeightMm(
   doc: jsPDF,
   entries: PdfOccurrenceEntry[],
   blockWidthMm: number,
 ): number {
-  if (entries.length === 0) return 0;
+  const grupos = groupPassagemEntriesByCorpo(entries);
+  if (grupos.length === 0) return 0;
   let h = 8; // título
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  for (const entry of entries) {
-    const hasRubrica = Boolean(entry.rubrica && isRubricaImageDataUrl(entry.rubrica));
-    const rubricaW = hasRubrica ? PDF_OCC_RUBRICA_W_MM * PDF_RUBRICA_IMAGE_SCALE + 2 : 0;
+  for (const g of grupos) {
+    const nRub = g.rubricas.filter((r) => isRubricaImageDataUrl(r)).length;
+    const rubricaW =
+      nRub > 0 ? nRub * (PDF_OCC_RUBRICA_W_MM * PDF_RUBRICA_IMAGE_SCALE + 2) : 0;
     const textW = Math.max(40, blockWidthMm - rubricaW);
-    const corpo = passagemServicoCorpoTexto(entry.texto) || entry.texto.trim();
-    const lines = doc.splitTextToSize(corpo, textW) as string[];
+    const lines = doc.splitTextToSize(g.corpo, textW) as string[];
     const textH = lines.length * 3.4;
-    const imgH = hasRubrica ? PDF_OCC_RUBRICA_H_MM * PDF_RUBRICA_IMAGE_SCALE : 0;
+    const imgH = nRub > 0 ? PDF_OCC_RUBRICA_H_MM * PDF_RUBRICA_IMAGE_SCALE : 0;
     h += Math.max(textH, imgH) + 3;
   }
   return h;
@@ -364,7 +384,8 @@ function drawPassagemServicoSection(
   resolveRubrica: (raw?: string) => string,
   sigReserveMm: number,
 ): number {
-  if (entries.length === 0) return startY;
+  const grupos = groupPassagemEntriesByCorpo(entries);
+  if (grupos.length === 0) return startY;
   let y = startY + 2;
   const maxContentY = pageH - sigReserveMm;
 
@@ -382,30 +403,27 @@ function drawPassagemServicoSection(
   doc.text("Passagem de serviço", leftX, y);
   y += 5;
 
-  for (const entry of entries) {
-    const hasRubrica = Boolean(entry.rubrica && isRubricaImageDataUrl(entry.rubrica));
-    const rubricaW = hasRubrica ? PDF_OCC_RUBRICA_W_MM * PDF_RUBRICA_IMAGE_SCALE + 2 : 0;
+  for (const g of grupos) {
+    const rubricasImg = g.rubricas
+      .map((r) => resolveRubrica(r))
+      .filter((r) => isRubricaImageDataUrl(r));
+    const nRub = rubricasImg.length;
+    const slotW = PDF_OCC_RUBRICA_W_MM * PDF_RUBRICA_IMAGE_SCALE + 2;
+    const rubricaW = nRub > 0 ? nRub * slotW : 0;
     const textW = Math.max(40, blockWidthMm - rubricaW);
-    const corpo = passagemServicoCorpoTexto(entry.texto) || entry.texto.trim();
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    const lines = doc.splitTextToSize(corpo, textW) as string[];
+    const lines = doc.splitTextToSize(g.corpo, textW) as string[];
     const textH = lines.length * 3.4;
-    const imgH = hasRubrica ? PDF_OCC_RUBRICA_H_MM * PDF_RUBRICA_IMAGE_SCALE : 0;
+    const imgH = nRub > 0 ? PDF_OCC_RUBRICA_H_MM * PDF_RUBRICA_IMAGE_SCALE : 0;
     const blockH = Math.max(textH, imgH) + 2;
     ensureSpace(blockH);
     for (let i = 0; i < lines.length; i++) {
       doc.text(lines[i]!, leftX, y + i * 3.4);
     }
-    if (entry.rubrica) {
-      drawOccurrenceRubricaBeside(
-        doc,
-        resolveRubrica(entry.rubrica),
-        leftX + textW + 1.5,
-        y,
-        blockH,
-      );
-    }
+    rubricasImg.forEach((rub, idx) => {
+      drawOccurrenceRubricaBeside(doc, rub, leftX + textW + 1.5 + idx * slotW, y, blockH);
+    });
     y += blockH + 1.5;
   }
   return y;
