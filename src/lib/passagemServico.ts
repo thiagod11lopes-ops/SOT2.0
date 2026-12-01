@@ -60,6 +60,22 @@ export function listPassagensServicoDoDia(
   );
 }
 
+/**
+ * Passagens do dia De atribuídas a um motorista (uma por pessoa no plantão).
+ * Compara com {@link normalizeDriverKey}.
+ */
+export function listPassagensServicoDoMotoristaNoDia(
+  items: readonly UnlinkedDepartureOccurrence[],
+  dataSaidaPtBr: string,
+  motoristaNome: string,
+): UnlinkedDepartureOccurrence[] {
+  const key = normalizeDriverKey(motoristaNome);
+  if (!key) return [];
+  return listPassagensServicoDoDia(items, dataSaidaPtBr).filter(
+    (p) => normalizeDriverKey(p.motorista ?? "") === key,
+  );
+}
+
 function motoristaTemServicoNoDia(
   bundle: DetalheServicoBundle | null | undefined,
   motoristaNome: string,
@@ -103,6 +119,17 @@ export function motoristaJaConfirmouRecebimento(
   const key = normalizeDriverKey(motoristaNome);
   if (!key) return false;
   return (passagem.rubricasRecebimento ?? []).some((r) => normalizeDriverKey(r.motorista) === key);
+}
+
+/** True se o motorista já confirmou recebimento em alguma passagem do dia De. */
+export function motoristaJaConfirmouRecebimentoNoDia(
+  items: readonly UnlinkedDepartureOccurrence[],
+  dataSaidaPtBr: string,
+  motoristaNome: string,
+): boolean {
+  return listPassagensServicoDoDia(items, dataSaidaPtBr).some((p) =>
+    motoristaJaConfirmouRecebimento(p, motoristaNome),
+  );
 }
 
 function formatListaNomesPt(nomes: readonly string[]): string {

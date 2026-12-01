@@ -13,8 +13,9 @@ import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 import {
   isPassagemServicoDiaCompleta,
   listPassagensServicoDoDia,
+  listPassagensServicoDoMotoristaNoDia,
   mensagemBloqueioPassagemServicoPendente,
-  motoristaJaConfirmouRecebimento,
+  motoristaJaConfirmouRecebimentoNoDia,
   passagemServicoCorpoTexto,
   PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO,
   resolvePassagemPapelEscala,
@@ -75,8 +76,8 @@ export function PassagemServicoModal({
   const [rubricaOpen, setRubricaOpen] = useState(false);
   const [pendingReplaceIds, setPendingReplaceIds] = useState<string[]>([]);
   const [pendingPayload, setPendingPayload] = useState<PassagemPayload | null>(null);
-  const [passagemRecebimento, setPassagemRecebimento] = useState<UnlinkedDepartureOccurrence | null>(
-    null,
+  const [passagensRecebimento, setPassagensRecebimento] = useState<UnlinkedDepartureOccurrence[]>(
+    [],
   );
   const rubricaPadRef = useRef<RubricaSignaturePadHandle>(null);
 
@@ -98,7 +99,7 @@ export function PassagemServicoModal({
     setRubricaOpen(false);
     setPendingReplaceIds([]);
     setPendingPayload(null);
-    setPassagemRecebimento(null);
+    setPassagensRecebimento([]);
     setEscolhaOpen(false);
     setForaEscalaOpen(false);
     setFluxo(null);
@@ -138,8 +139,7 @@ export function PassagemServicoModal({
 
   useEffect(() => {
     if (!open || fluxo !== "recebimento") return;
-    const latest = passagensDoDiaDe.length > 0 ? passagensDoDiaDe[passagensDoDiaDe.length - 1]! : null;
-    setPassagemRecebimento(latest);
+    setPassagensRecebimento(passagensDoDiaDe);
   }, [open, fluxo, passagensDoDiaDe]);
 
   if (!open) return null;
@@ -151,7 +151,7 @@ export function PassagemServicoModal({
     setForaEscalaOpen(false);
     setPendingReplaceIds([]);
     setPendingPayload(null);
-    setPassagemRecebimento(null);
+    setPassagensRecebimento([]);
     setFluxo(null);
     onOpenChange(false);
   }
@@ -188,8 +188,9 @@ export function PassagemServicoModal({
   function confirmarPassagem() {
     const payload = buildPayload();
     if (!payload) return;
-    const existentes = listPassagensServicoDoDia(items, payload.dataSaida);
-    if (existentes.length > 0) {
+    // Só a passagem deste motorista — a do colega de plantão permanece.
+    const minhas = listPassagensServicoDoMotoristaNoDia(items, payload.dataSaida, motoristaNome);
+    if (minhas.length > 0) {
       setReplaceConfirmOpen(true);
       return;
     }
@@ -199,19 +200,19 @@ export function PassagemServicoModal({
   function confirmarSubstituicao() {
     const payload = buildPayload();
     if (!payload) return;
-    const existentes = listPassagensServicoDoDia(items, payload.dataSaida);
-    abrirModalRubricaPassagem(existentes.map((e) => e.id));
+    const minhas = listPassagensServicoDoMotoristaNoDia(items, payload.dataSaida, motoristaNome);
+    abrirModalRubricaPassagem(minhas.map((e) => e.id));
   }
 
   function iniciarRecebimentoRubrica() {
-    if (!passagemRecebimento) return;
+    if (passagensRecebimento.length === 0) return;
     if (!isPassagemServicoDiaCompleta(bundle, items, dataDe)) {
       const isoDe = ptBrToIsoDate(dataDe);
       const plantao = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
       window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
       return;
     }
-    if (motoristaJaConfirmouRecebimento(passagemRecebimento, motoristaNome)) {
+    if (motoristaJaConfirmouRecebimentoNoDia(items, dataDe, motoristaNome)) {
       window.alert("O recebimento desta passagem já foi confirmado por si.");
       return;
     }
@@ -226,12 +227,15 @@ export function PassagemServicoModal({
     }
 
     if (fluxo === "recebimento") {
-      if (!passagemRecebimento) return;
-      addRecebimentoRubricaAPassagem({
-        passagemId: passagemRecebimento.id,
-        motorista: motoristaNome,
-        rubrica: dataUrl,
-      });
+      if (passagensRecebimento.length === 0) return;
+      // Uma rubrica por cada passagem do plantão (ex.: Prado + Daniel Gomes).
+      for (const p of passagensRecebimento) {
+        addRecebimentoRubricaAPassagem({
+          passagemId: p.id,
+          motorista: motoristaNome,
+          rubrica: dataUrl,
+        });
+      }
       fechar();
       return;
     }
@@ -248,13 +252,17 @@ export function PassagemServicoModal({
   }
 
   const datasOk = isCompleteDatePtBr(dataDe) && isCompleteDatePtBr(dataPara);
-  const textoRecebimento = passagemRecebimento
-    ? passagemServicoCorpoTexto(passagemRecebimento.texto) || passagemRecebimento.texto.trim()
-    : "";
-  const jaRecebeu =
-    passagemRecebimento && motoristaNome
-      ? motoristaJaConfirmouRecebimento(passagemRecebimento, motoristaNome)
-      : false;
+  const textoRecebimento = passagensRecebimento
+    .map((p) => {
+      const corpo = passagemServicoCorpoTexto(p.texto) || p.texto.trim();
+      const quem = (p.motorista ?? "").trim();
+      return quem ? `— ${quem} —\n${corpo}` : corpo;
+    })
+    .filter(Boolean)
+    .join("\n\n");
+  const jaRecebeu = motoristaNome
+    ? motoristaJaConfirmouRecebimentoNoDia(items, dataDe, motoristaNome)
+    : false;
 
   return (
     <div
@@ -526,7 +534,7 @@ export function PassagemServicoModal({
               <span className="font-mono text-[hsl(var(--foreground))]">{dataPara || "—"}</span>
             </p>
 
-            {!passagemRecebimento ? (
+            {passagensRecebimento.length === 0 ? (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-sm text-[hsl(var(--foreground))]">
                 Ainda não existe passagem de serviço registada para o dia{" "}
                 <span className="font-semibold">{dataDe || "indicado"}</span>. Aguarde o registo de quem sai de
@@ -534,7 +542,9 @@ export function PassagemServicoModal({
               </div>
             ) : (
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Texto da passagem</p>
+                <p className="text-sm font-semibold text-[hsl(var(--foreground))]">
+                  {passagensRecebimento.length > 1 ? "Textos das passagens" : "Texto da passagem"}
+                </p>
                 <div className="max-h-[min(40vh,18rem)] overflow-y-auto rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-3 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))] whitespace-pre-wrap">
                   {textoRecebimento || "—"}
                 </div>
@@ -559,7 +569,7 @@ export function PassagemServicoModal({
             <Button
               type="button"
               className="flex-1"
-              disabled={!passagemRecebimento || jaRecebeu}
+              disabled={passagensRecebimento.length === 0 || jaRecebeu}
               onClick={iniciarRecebimentoRubrica}
             >
               Confirmar recebimento
@@ -586,11 +596,12 @@ export function PassagemServicoModal({
               Passagem já registada
             </h3>
             <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
-              Já existe uma passagem de serviço para o dia{" "}
+              Já existe a sua passagem de serviço para o dia{" "}
               <span className="font-semibold text-[hsl(var(--foreground))]">
                 {dataDe.trim() || "selecionado"}
               </span>
-              . Se confirmar, a passagem anterior será substituída pela nova.
+              . Se confirmar, apenas a sua passagem anterior será substituída — a do outro motorista do
+              plantão permanece.
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <Button
@@ -636,7 +647,7 @@ export function PassagemServicoModal({
                 : "Desenhe a rubrica com o dedo ou o rato. Ela aparece junto ao texto da passagem no PDF."}
             </p>
             <RubricaSignaturePad
-              key={`passagem-rubrica-${fluxo}-${pendingPayload?.dataSaida ?? passagemRecebimento?.id ?? "nova"}`}
+              key={`passagem-rubrica-${fluxo}-${pendingPayload?.dataSaida ?? passagensRecebimento[0]?.id ?? "nova"}`}
               ref={rubricaPadRef}
               motoristaLabel={motoristaNome || null}
             />
