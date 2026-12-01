@@ -25,6 +25,8 @@ export const SOT_STATE_DOC = {
   motoristaPao: "motoristaPao",
   appearance: "appearance",
   departuresReportEmail: "departuresReportEmail",
+  /** Texto padrão da passagem de serviço (sem ocorrência) — editável em Configurações. */
+  passagemTextoPadrao: "passagemTextoPadrao",
   alarmDismiss: "alarmDismiss",
   /** Configuração global dos alarmes mobile para envio push pelo backend. */
   alarmesConfig: "alarmesConfig",

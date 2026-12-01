@@ -36,6 +36,7 @@ const ESCALA_IDB_KEY = "sot-escala-pao-v2";
 const INTEGRANTES_IDB_KEY = "sot-escala-pao-integrantes-v1";
 const MOTORISTA_PAO_IDB_KEY = "sot-motorista-pao-v1";
 const REPORT_EMAIL_IDB_KEY = "sot_departures_report_email";
+const PASSAGEM_TEXTO_PADRAO_IDB_KEY = "sot_passagem_texto_padrao";
 const ALARM_DISMISS_IDB_KEY = "sot-alarm-dismiss-v2";
 const DETALHE_SERVICO_IDB_KEY = "sot-detalhe-servico-bundle-v2";
 const VIATURAS_INOPERANTES_IDB_KEY = "sot-viaturas-inoperantes-v1";
@@ -167,6 +168,9 @@ export async function restoreFullBackupToLocal(backup: FirebaseFullBackup): Prom
   const reportEmail = toRecordMap(sot.departuresReportEmail);
   await idbSetJson(REPORT_EMAIL_IDB_KEY, String(reportEmail.email ?? ""), { maxAttempts: 6 });
 
+  const passagemTexto = toRecordMap(sot.passagemTextoPadrao);
+  await idbSetJson(PASSAGEM_TEXTO_PADRAO_IDB_KEY, String(passagemTexto.texto ?? ""), { maxAttempts: 6 });
+
   await idbSetJson(ALARM_DISMISS_IDB_KEY, sot.alarmDismiss ?? {}, { maxAttempts: 6 });
   await idbSetJson(DETALHE_SERVICO_IDB_KEY, sot.detalheServico ?? {}, { maxAttempts: 6 });
 
@@ -268,6 +272,9 @@ export async function pushLocalOperationalStateToFirebase(): Promise<void> {
 
   const reportEmail = String((await getIdb<string>(REPORT_EMAIL_IDB_KEY)) ?? "").trim();
   await setSotStateDocWithRetry(SOT_STATE_DOC.departuresReportEmail, { email: reportEmail });
+
+  const passagemTextoPadrao = String((await getIdb<string>(PASSAGEM_TEXTO_PADRAO_IDB_KEY)) ?? "").trim();
+  await setSotStateDocWithRetry(SOT_STATE_DOC.passagemTextoPadrao, { texto: passagemTextoPadrao });
 
   await setSotStateDocWithRetry(SOT_STATE_DOC.alarmDismiss, toRecordMap(await getIdb(ALARM_DISMISS_IDB_KEY)));
 

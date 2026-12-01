@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useDeparturesReportEmail } from "../context/departures-report-email-context";
+import {
+  PASSAGEM_TEXTO_PADRAO_DEFAULT,
+  usePassagemTextoPadrao,
+} from "../context/passagem-texto-padrao-context";
 import { useDepartures } from "../context/departures-context";
 import { useSyncPreference } from "../context/sync-preference-context";
 import { useSotDesktopAccess } from "../context/sot-desktop-access-context";
@@ -98,6 +102,7 @@ const SETTINGS_SECTIONS = [
   { id: "settings-sync", label: "Modo de sincronização" },
   { id: "settings-senha-km", label: "Senha — KM e chegada" },
   { id: "settings-saidas", label: "Saídas" },
+  { id: "settings-passagem-texto", label: "Passagem de serviço — texto" },
   { id: "settings-email-pdf", label: "E-mail do relatório PDF" },
   { id: "settings-alarmes", label: "Alarmes" },
   { id: "settings-mobile-motoristas", label: "Mobile — e-mail motoristas" },
@@ -308,11 +313,21 @@ export function SettingsPage() {
   const { items } = useCatalogItems();
   const { firebaseOnlyEnabled, setFirebaseOnlyEnabled } = useSyncPreference();
   const { email: reportEmailStored, setEmail: setReportEmailStored } = useDeparturesReportEmail();
+  const {
+    textoPadrao: passagemTextoEfetivo,
+    textoStored: passagemTextoStored,
+    setTextoPadrao: setPassagemTextoPadrao,
+    resetTextoPadrao: resetPassagemTextoPadrao,
+  } = usePassagemTextoPadrao();
   const { isGestor } = useSotDesktopAccess();
   const [reportEmailDest, setReportEmailDest] = useState(reportEmailStored);
+  const [passagemTextoDraft, setPassagemTextoDraft] = useState(passagemTextoEfetivo);
   useEffect(() => {
     setReportEmailDest(reportEmailStored);
   }, [reportEmailStored]);
+  useEffect(() => {
+    setPassagemTextoDraft(passagemTextoEfetivo);
+  }, [passagemTextoEfetivo]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fullBackupFileInputRef = useRef<HTMLInputElement>(null);
@@ -1274,6 +1289,72 @@ export function SettingsPage() {
                   <strong>{ambulancias.length}</strong> · Total geral: <strong>{departures.length}</strong>
                 </p>
               </section>
+              ) : null}
+
+              {activeSectionId === "settings-passagem-texto" ? (
+                <section className={SETTINGS_PANEL_CLASS} aria-labelledby="settings-heading-passagem-texto">
+                  <h3
+                    id="settings-heading-passagem-texto"
+                    className="text-base font-semibold text-[hsl(var(--foreground))]"
+                  >
+                    Passagem de serviço — texto padrão
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+                    Texto usado no mobile quando o motorista escolhe{" "}
+                    <strong>passagem sem ocorrência</strong>. Pode editar e guardar; o valor sincroniza com a
+                    nuvem quando o modo Firebase estiver ativo.
+                  </p>
+                  <div className="flex max-w-3xl flex-col gap-2">
+                    <label
+                      className="text-sm font-medium text-[hsl(var(--foreground))]"
+                      htmlFor="passagem-texto-padrao"
+                    >
+                      Texto padrão (sem ocorrência)
+                    </label>
+                    <textarea
+                      id="passagem-texto-padrao"
+                      rows={8}
+                      value={passagemTextoDraft}
+                      onChange={(e) => setPassagemTextoDraft(e.target.value)}
+                      className={cn(
+                        sotFormInputClass,
+                        "min-h-[10rem] resize-y py-2 leading-relaxed",
+                      )}
+                    />
+                    <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                      {passagemTextoStored.trim()
+                        ? "A usar texto personalizado."
+                        : "A usar o texto de fábrica (ainda sem personalização guardada)."}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          const t = passagemTextoDraft.trim();
+                          if (!t) {
+                            window.alert("O texto não pode ficar vazio. Use «Restaurar padrão» se quiser o texto de fábrica.");
+                            return;
+                          }
+                          setPassagemTextoPadrao(t);
+                          window.alert("Texto padrão da passagem de serviço guardado.");
+                        }}
+                      >
+                        Guardar
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setPassagemTextoDraft(PASSAGEM_TEXTO_PADRAO_DEFAULT);
+                          resetPassagemTextoPadrao();
+                          window.alert("Texto de fábrica restaurado.");
+                        }}
+                      >
+                        Restaurar padrão
+                      </Button>
+                    </div>
+                  </div>
+                </section>
               ) : null}
 
               {activeSectionId === "settings-email-pdf" ? (

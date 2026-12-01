@@ -10,6 +10,7 @@ import {
 } from "../lib/dateFormat";
 import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers";
 import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
+import { usePassagemTextoPadrao } from "../context/passagem-texto-padrao-context";
 import {
   isPassagemServicoDiaCompleta,
   listPassagensServicoDoDia,
@@ -65,9 +66,10 @@ export function PassagemServicoModal({
   const { bundle } = useDetalheServico();
   const { items, addUnlinkedOccurrence, replaceUnlinkedOccurrences, addRecebimentoRubricaAPassagem } =
     useUnlinkedOccurrences();
+  const { textoPadrao: passagemTextoPadrao } = usePassagemTextoPadrao();
 
   const [modo, setModo] = useState<Modo>("sem");
-  const [texto, setTexto] = useState(PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO);
+  const [texto, setTexto] = useState(passagemTextoPadrao);
   const [dataDe, setDataDe] = useState("");
   const [dataPara, setDataPara] = useState("");
   const [fluxo, setFluxo] = useState<Fluxo | null>(null);
@@ -90,7 +92,7 @@ export function PassagemServicoModal({
   useEffect(() => {
     if (!open) return;
     setModo("sem");
-    setTexto(PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO);
+    setTexto(passagemTextoPadrao);
     const hoje = getCurrentDatePtBr();
     const de = addDaysPtBr(hoje, -1);
     const para = hoje;
@@ -131,7 +133,7 @@ export function PassagemServicoModal({
       return;
     }
     setFluxo("recebimento");
-  }, [open, bundle, motoristaNome, items, onOpenChange]);
+  }, [open, bundle, motoristaNome, items, onOpenChange, passagemTextoPadrao]);
 
   const passagensDoDiaDe = useMemo(
     () => (isCompleteDatePtBr(dataDe) ? listPassagensServicoDoDia(items, dataDe) : []),
@@ -159,7 +161,7 @@ export function PassagemServicoModal({
 
   function escolherModo(next: Modo) {
     setModo(next);
-    if (next === "sem") setTexto(PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO);
+    if (next === "sem") setTexto(passagemTextoPadrao);
     else setTexto("");
   }
 
