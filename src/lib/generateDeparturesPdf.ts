@@ -452,7 +452,7 @@ function drawPassagemMotoristasTabelas(
       ? PDF_PASSAGEM_TABELAS_ROW_COM_RUBRICA_MM
       : PDF_PASSAGEM_TABELAS_ROW_MM;
   // Sem quebra de folha aqui: texto + tabelas ficam juntos (caller reserva espaço).
-  let y = topY + 2;
+  const y = topY + 2;
 
   const gap = 6;
   const colW = (totalWidthMm - gap) / 2;
