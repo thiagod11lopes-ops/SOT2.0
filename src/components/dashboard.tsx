@@ -161,6 +161,13 @@ function formatIsoDatePtBrShort(iso: string): string {
   return `${m[3]}/${m[2]}/${m[1]}`;
 }
 
+/** dd/mm — compacto para a tabela de passagem na home. */
+function formatIsoDatePtBrDayMonth(iso: string): string {
+  const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return iso;
+  return `${m[3]}/${m[2]}`;
+}
+
 function isoDateFromDate(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -173,17 +180,17 @@ type StatusPassagemDiaHome = "ok" | "sem_passagem" | "sem_recebimento";
 function badgeClassSituacaoPassagem(situacao: SituacaoPassagemDia): string {
   switch (situacao) {
     case "completo":
-      return "border-emerald-600/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300";
+      return "border-emerald-600/35 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300";
     case "recebimento_parcial":
     case "passagem_parcial":
-      return "border-orange-500/50 bg-orange-500/10 text-orange-800 dark:text-orange-300";
+      return "border-orange-500/40 bg-orange-500/10 text-orange-800 dark:text-orange-300";
     case "aguardando_recebimento":
-      return "border-amber-500/45 bg-amber-500/10 text-amber-900 dark:text-amber-200";
+      return "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200";
     case "ninguem_passou":
-      return "border-orange-600/70 bg-orange-500 text-white";
+      return "border-orange-600/60 bg-orange-500/90 text-white";
     case "sem_escala":
     default:
-      return "border-[hsl(var(--border))] bg-[hsl(var(--muted))]/50 text-[hsl(var(--muted-foreground))]";
+      return "border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 text-[hsl(var(--muted-foreground))]";
   }
 }
 
@@ -199,29 +206,19 @@ function PassagemChecklistNomes({
   pendenteLabel: string;
 }) {
   if (pessoas.length === 0) {
-    return (
-      <span className={cn("text-[0.75em] text-[hsl(var(--muted-foreground))]", homeBodyEmphasisClass)}>
-        {emptyLabel}
-      </span>
-    );
+    return <span className="home-passagem-empty">{emptyLabel}</span>;
   }
   return (
-    <ul className="space-y-1">
+    <ul className="home-passagem-checklist">
       {pessoas.map((p) => (
-        <li key={p.motorista} className="flex min-w-0 items-start gap-1.5">
+        <li key={p.motorista} className="home-passagem-checklist-item" title={`${p.motorista} — ${p.feito ? feitoLabel : pendenteLabel}`}>
           <span
-            className={cn(
-              "mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border",
-              p.feito
-                ? "border-emerald-600/70 bg-emerald-500 text-white"
-                : "border-[hsl(var(--border))] bg-[hsl(var(--background))]",
-            )}
-            title={p.feito ? feitoLabel : pendenteLabel}
+            className={cn("home-passagem-check", p.feito && "home-passagem-check--done")}
             aria-label={`${p.motorista}: ${p.feito ? feitoLabel : pendenteLabel}`}
           >
-            {p.feito ? <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden /> : null}
+            {p.feito ? <Check className="h-2 w-2" strokeWidth={3.5} aria-hidden /> : null}
           </span>
-          <span className={cn("min-w-0 leading-snug", homeBodyEmphasisClass)}>{p.motorista}</span>
+          <span className="home-passagem-name">{p.motorista}</span>
         </li>
       ))}
     </ul>
@@ -890,24 +887,20 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                       <Sparkles className={homeAtrasoAndamentoCompactIconClass} />
                     </Button>
                   </CardHeader>
-                  <CardContent className={cn(homeFleetFollowContentClass, "gap-2 overflow-hidden")}>
+                  <CardContent className={cn(homeFleetFollowContentClass, "gap-1.5 overflow-hidden")}>
                     {showOficinaDestacadas || showPendenciaLimpeza ? (
-                      <div className="home-dashboard-fleet-body shrink-0 space-y-2 overflow-visible pr-1">
+                      <div className="home-dashboard-fleet-body home-passagem-oficina-chips shrink-0 space-y-1 overflow-visible pr-0.5">
                         {placasNaOficina.length > 0 ? (
                           <div>
-                            <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Viaturas na Oficina</p>
-                            <ul className="flex flex-wrap gap-1.5">
+                            <p className="home-passagem-chip-label">Oficina</p>
+                            <ul className="flex flex-wrap gap-1">
                               {placasNaOficina.map(({ placa, observacao }) => {
                                 const tip = observacao.trim();
                                 return (
                                   <li
                                     key={`fleet-of-${placa}`}
                                     title={tip || undefined}
-                                    className={cn(
-                                      "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-0.5 font-mono",
-                                      homeBodyEmphasisClass,
-                                      tip && "cursor-help",
-                                    )}
+                                    className={cn("home-passagem-chip", tip && "cursor-help")}
                                   >
                                     {placa}
                                   </li>
@@ -918,16 +911,10 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                         ) : null}
                         {placasDestacadasRdv.length > 0 ? (
                           <div>
-                            <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Viaturas Destacadas</p>
-                            <ul className="flex flex-wrap gap-1.5">
+                            <p className="home-passagem-chip-label">Destacadas</p>
+                            <ul className="flex flex-wrap gap-1">
                               {placasDestacadasRdv.map((placa) => (
-                                <li
-                                  key={`fleet-dest-${placa}`}
-                                  className={cn(
-                                    "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-0.5 font-mono",
-                                    homeBodyEmphasisClass,
-                                  )}
-                                >
+                                <li key={`fleet-dest-${placa}`} className="home-passagem-chip">
                                   {placa}
                                 </li>
                               ))}
@@ -936,16 +923,10 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                         ) : null}
                         {showPendenciaLimpeza ? (
                           <div>
-                            <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Pendência de limpeza</p>
-                            <ul className="flex flex-wrap gap-1.5">
+                            <p className="home-passagem-chip-label">Limpeza</p>
+                            <ul className="flex flex-wrap gap-1">
                               {placasPendenciaLimpeza.map((placa) => (
-                                <li
-                                  key={`fleet-limp-${placa}`}
-                                  className={cn(
-                                    "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-0.5 font-mono",
-                                    homeBodyEmphasisClass,
-                                  )}
-                                >
+                                <li key={`fleet-limp-${placa}`} className="home-passagem-chip">
                                   {placa}
                                 </li>
                               ))}
@@ -954,60 +935,59 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                         ) : null}
                       </div>
                     ) : null}
-                    <div className="home-dashboard-fleet-body min-h-0 flex-1 overflow-y-auto pr-0.5">
-                      <p className={cn(homeFluidCardTitleClass, "mb-2")}>Últimos 3 dias</p>
-                      <div className="overflow-x-auto rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
-                        <Table className="table-fixed" wrapperClassName="overflow-visible">
-                          <TableHeader>
-                            <TableRow className="hover:bg-transparent">
-                              <TableHead className={cn("w-[22%]", homeCompactHeadClass)}>Período</TableHead>
-                              <TableHead className={cn("w-[28%]", homeCompactHeadClass)}>Saiu</TableHead>
-                              <TableHead className={cn("w-[28%]", homeCompactHeadClass)}>Entrou</TableHead>
-                              <TableHead className={cn("w-[22%]", homeCompactHeadClass)}>Situação</TableHead>
+                    <div className="home-passagem-panel min-h-0 flex-1 overflow-hidden">
+                      <Table
+                        className="home-passagem-table table-fixed"
+                        wrapperClassName="home-passagem-table-wrap h-full overflow-auto"
+                      >
+                        <TableHeader>
+                          <TableRow className="hover:bg-transparent">
+                            <TableHead className="w-[18%]">Período</TableHead>
+                            <TableHead className="w-[29%]">Saiu</TableHead>
+                            <TableHead className="w-[29%]">Entrou</TableHead>
+                            <TableHead className="w-[24%]">Status</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {resumoPassagensUltimos3Dias.map((dia) => (
+                            <TableRow key={dia.isoDe} className="align-top hover:bg-transparent">
+                              <TableCell className="align-top">
+                                <span className="home-passagem-periodo" title={`${dia.labelDe} → ${dia.labelPara}`}>
+                                  {formatIsoDatePtBrDayMonth(dia.isoDe)}
+                                  <span className="home-passagem-periodo-arrow" aria-hidden>
+                                    →
+                                  </span>
+                                  {formatIsoDatePtBrDayMonth(dia.isoPara)}
+                                </span>
+                              </TableCell>
+                              <TableCell className="align-top">
+                                <PassagemChecklistNomes
+                                  pessoas={dia.saem}
+                                  emptyLabel="—"
+                                  feitoLabel="Passou"
+                                  pendenteLabel="Não passou"
+                                />
+                              </TableCell>
+                              <TableCell className="align-top">
+                                <PassagemChecklistNomes
+                                  pessoas={dia.entram}
+                                  emptyLabel="—"
+                                  feitoLabel="Recebeu"
+                                  pendenteLabel="Não recebeu"
+                                />
+                              </TableCell>
+                              <TableCell className="align-top">
+                                <span
+                                  className={cn("home-passagem-status", badgeClassSituacaoPassagem(dia.situacao))}
+                                  title={dia.situacaoLabel}
+                                >
+                                  {dia.situacaoLabel}
+                                </span>
+                              </TableCell>
                             </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {resumoPassagensUltimos3Dias.map((dia) => (
-                              <TableRow key={dia.isoDe} className="align-top">
-                                <TableCell className={cn("align-top", homeBodyEmphasisClass)}>
-                                  <span className="font-semibold tabular-nums text-[hsl(var(--foreground))]">
-                                    {formatIsoDatePtBrShort(dia.isoDe)}
-                                  </span>
-                                  <span className="mt-0.5 block text-[0.7em] text-[hsl(var(--muted-foreground))]">
-                                    → {formatIsoDatePtBrShort(dia.isoPara)}
-                                  </span>
-                                </TableCell>
-                                <TableCell className="align-top">
-                                  <PassagemChecklistNomes
-                                    pessoas={dia.saem}
-                                    emptyLabel="Sem escala"
-                                    feitoLabel="Passou"
-                                    pendenteLabel="Não passou"
-                                  />
-                                </TableCell>
-                                <TableCell className="align-top">
-                                  <PassagemChecklistNomes
-                                    pessoas={dia.entram}
-                                    emptyLabel="Sem escala"
-                                    feitoLabel="Recebeu"
-                                    pendenteLabel="Não recebeu"
-                                  />
-                                </TableCell>
-                                <TableCell className="align-top">
-                                  <span
-                                    className={cn(
-                                      "inline-flex max-w-full rounded-md border px-1.5 py-0.5 text-[0.7em] font-semibold leading-snug",
-                                      badgeClassSituacaoPassagem(dia.situacao),
-                                    )}
-                                  >
-                                    {dia.situacaoLabel}
-                                  </span>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
+                          ))}
+                        </TableBody>
+                      </Table>
                     </div>
                   </CardContent>
                 </Card>

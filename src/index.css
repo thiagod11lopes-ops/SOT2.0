@@ -651,6 +651,171 @@ body {
   line-height: 1.22;
 }
 
+/* Tabela compacta de passagem de serviço (home) — sobrescreve o 17px da faixa frota. */
+.home-passagem-panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.home-passagem-table-wrap {
+  border: 1px solid hsl(var(--border) / 0.9);
+  border-radius: 0.5rem;
+  background: hsl(var(--card));
+  box-shadow: inset 0 1px 0 hsl(var(--background) / 0.6);
+}
+
+.home-passagem-table {
+  font-size: 11px !important;
+  line-height: 1.15 !important;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.home-dashboard-font-controlled .home-passagem-panel :is(th, td, p, li, span),
+.home-passagem-panel :is(th, td, p, li, span) {
+  font-size: 11px !important;
+  line-height: 1.15 !important;
+  font-weight: 500;
+  text-shadow: none;
+}
+
+.home-passagem-table thead {
+  background: hsl(var(--muted) / 0.55);
+}
+
+.home-passagem-table thead th {
+  padding: 0.28rem 0.4rem !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground)) !important;
+  border-bottom: 1px solid hsl(var(--border));
+  white-space: nowrap;
+}
+
+.home-passagem-table tbody td {
+  padding: 0.32rem 0.4rem !important;
+  vertical-align: top;
+  border-bottom: 1px solid hsl(var(--border) / 0.65);
+  color: hsl(var(--foreground)) !important;
+}
+
+.home-passagem-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.home-passagem-table tbody tr:nth-child(even) {
+  background: hsl(var(--muted) / 0.28);
+}
+
+.home-passagem-periodo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650 !important;
+  white-space: nowrap;
+  color: hsl(var(--foreground)) !important;
+}
+
+.home-passagem-periodo-arrow {
+  color: hsl(var(--muted-foreground)) !important;
+  font-weight: 500 !important;
+}
+
+.home-passagem-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-passagem-checklist-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.home-passagem-check {
+  display: inline-flex;
+  height: 0.72rem;
+  width: 0.72rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.15rem;
+  background: hsl(var(--background));
+}
+
+.home-passagem-check--done {
+  border-color: rgb(5 150 105 / 0.75);
+  background: rgb(16 185 129);
+  color: white;
+}
+
+.home-passagem-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: hsl(var(--foreground)) !important;
+  font-weight: 550 !important;
+}
+
+.home-passagem-empty {
+  color: hsl(var(--muted-foreground)) !important;
+  font-weight: 500 !important;
+}
+
+.home-passagem-status {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.35rem;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-passagem-chip-label {
+  margin: 0 0 0.15rem;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground)) !important;
+  text-shadow: none !important;
+}
+
+.home-passagem-chip {
+  border-radius: 0.25rem;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.55);
+  padding: 0.05rem 0.35rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  color: hsl(var(--foreground)) !important;
+  text-shadow: none !important;
+}
+
+.home-passagem-oficina-chips :is(p, li, span) {
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+}
+
 /* Card "Motoristas de Serviço e Rotina": 20px fixo (igual títulos da faixa frota). */
 .home-dashboard-motoristas-card .home-dashboard-fluid-card-title,
 .home-dashboard-motoristas-card :is(p, li, span) {

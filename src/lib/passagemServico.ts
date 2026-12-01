@@ -255,24 +255,24 @@ function situacaoPassagemDia(
   const todosReceberam = entram.length > 0 && nRecebeu === entram.length;
 
   if (nPassou === 0) {
-    return { situacao: "ninguem_passou", situacaoLabel: "Ninguém passou" };
+    return { situacao: "ninguem_passou", situacaoLabel: "Sem passagem" };
   }
   if (!todosPassaram) {
     return {
       situacao: "passagem_parcial",
-      situacaoLabel: `Passagem parcial (${nPassou}/${saem.length})`,
+      situacaoLabel: `Saiu ${nPassou}/${saem.length}`,
     };
   }
   if (entram.length === 0) {
-    return { situacao: "aguardando_recebimento", situacaoLabel: "Passagem feita" };
+    return { situacao: "aguardando_recebimento", situacaoLabel: "Passagem OK" };
   }
   if (nRecebeu === 0) {
-    return { situacao: "aguardando_recebimento", situacaoLabel: "Aguardando recebimento" };
+    return { situacao: "aguardando_recebimento", situacaoLabel: "Aguarda receb." };
   }
   if (!todosReceberam) {
     return {
       situacao: "recebimento_parcial",
-      situacaoLabel: `Recebimento parcial (${nRecebeu}/${entram.length})`,
+      situacaoLabel: `Entrou ${nRecebeu}/${entram.length}`,
     };
   }
   return { situacao: "completo", situacaoLabel: "Completo" };
