@@ -138,8 +138,9 @@ export type BloqueioPassagemRegistro = {
 };
 
 /**
- * True quando a passagem do dia «De» está completa (todos os «S» passaram,
- * ou existe passagem legada sem nome). Sem escala no dia De → true (nada a exigir).
+ * True quando a passagem do dia «De» está completa: todos os motoristas com «S»
+ * nesse dia constam como quem passou. Sem escala no dia De → true (nada a exigir).
+ * Passagem legada sem nome NÃO completa o plantão se houver motoristas na escala.
  */
 export function isPassagemServicoDiaCompleta(
   bundle: DetalheServicoBundle | null | undefined,
@@ -150,10 +151,9 @@ export function isPassagemServicoDiaCompleta(
   if (!de) return true;
   const isoDe = ptBrToIsoDate(de);
   const saemNomes = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
-  const passagens = listPassagensServicoDoDia(unlinkedItems, de);
-  const { keys: passouKeys, legadoSemNome } = keysMotoristasQuePassaram(passagens);
   if (saemNomes.length === 0) return true;
-  if (legadoSemNome && passouKeys.size === 0) return passagens.length > 0;
+  const passagens = listPassagensServicoDoDia(unlinkedItems, de);
+  const { keys: passouKeys } = keysMotoristasQuePassaram(passagens);
   return saemNomes.every((n) => passouKeys.has(normalizeDriverKey(n)));
 }
 
@@ -323,7 +323,7 @@ export function buildResumoPassagensUltimosDias(
     const saemNomes = bundle ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
     const entramNomes = bundle ? listNomesMotoristasServicoNoDia(bundle, isoPara) : [];
     const passagens = listPassagensServicoDoDia(unlinkedItems, ptDe);
-    const { keys: passouKeys, legadoSemNome } = keysMotoristasQuePassaram(passagens);
+    const { keys: passouKeys } = keysMotoristasQuePassaram(passagens);
     const recebeuKeys = keysMotoristasQueReceberam(passagens);
     /**
      * «P» só para quem sai (dia De); «R» só para quem entra (dia Para).
@@ -340,13 +340,8 @@ export function buildResumoPassagensUltimosDias(
         rStatus: "na",
       };
     });
-    // Plantão De completo: todos identificados passaram, ou passagem legada sem nome.
-    const passagemCompleta =
-      saem.length === 0
-        ? true
-        : legadoSemNome && passouKeys.size === 0
-          ? passagens.length > 0
-          : saem.every((p) => p.passou);
+    // Completo só se todos os «S» do dia De passaram (legado sem nome não basta).
+    const passagemCompleta = saem.length === 0 ? true : saem.every((p) => p.passou);
     const entram: PassagemChecklistPessoa[] = entramNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
       const recebeu = passagemCompleta && recebeuKeys.has(key);
