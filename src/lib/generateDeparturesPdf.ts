@@ -48,10 +48,10 @@ const TABLE_TOTAL_WIDTH_MM =
 /** Rubricas PNG no PDF: 1 = tamanho pleno (o dobro do anterior 0,5). */
 const PDF_RUBRICA_IMAGE_SCALE = 1;
 /** Fração da área útil da célula «Rubrica» ocupada pelo desenho. */
-const PDF_RUBRICA_TABLE_FILL = 0.8 * 0.8;
-/** Altura mínima (mm) das linhas com rubrica desenhada na tabela. */
-const PDF_RUBRICA_CELL_MIN_HEIGHT_MM = 24;
-const PDF_OCC_RUBRICA_CELL_MIN_HEIGHT_MM = 20;
+const PDF_RUBRICA_TABLE_FILL = 0.85;
+/** Altura mínima (mm) das linhas com rubrica desenhada na tabela — compacta. */
+const PDF_RUBRICA_CELL_MIN_HEIGHT_MM = 11;
+const PDF_OCC_RUBRICA_CELL_MIN_HEIGHT_MM = 10;
 
 /** No PDF, rubrica de saída cancelada (texto) — antecede o nome; evita duplicar se já existir no registo. */
 const PDF_RUBRICA_CANCEL_PREFIX = "Cancelado por: ";
@@ -713,8 +713,8 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
     head,
     body: tableBody,
     styles: {
-      fontSize: 7,
-      cellPadding: { top: 1.35, bottom: 1.35, left: 1.2, right: 1.2 },
+      fontSize: 6.5,
+      cellPadding: { top: 0.55, bottom: 0.55, left: 0.9, right: 0.9 },
       overflow: "linebreak",
       valign: "middle",
     },
@@ -722,6 +722,8 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
       fillColor: [230, 230, 235],
       textColor: [20, 20, 20],
       fontStyle: "bold",
+      fontSize: 6.5,
+      cellPadding: { top: 0.7, bottom: 0.7, left: 0.9, right: 0.9 },
       valign: "middle",
     },
     bodyStyles: { valign: "middle" },
