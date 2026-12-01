@@ -237,6 +237,19 @@ export function isPassagemServicoDiaCompleta(
 }
 
 /**
+ * Checklist P/R (selos verdes) só conta a partir deste dia «De» (inclusive).
+ * Plantão 30/11→01/12 ainda não vale; o primeiro definitivo é 01/12→02/12.
+ */
+export const PASSAGEM_CHECKLIST_VIGENCIA_DESDE_ISO_DE = "2026-12-01";
+
+/** True quando o plantão De→Para já está na vigência definitiva do checklist P/R. */
+export function isPassagemChecklistVigente(isoDe: string): boolean {
+  const de = isoDe.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(de)) return false;
+  return de >= PASSAGEM_CHECKLIST_VIGENCIA_DESDE_ISO_DE;
+}
+
+/**
  * Bloqueio de edição de saídas de ambulância por passagem pendente
  * só a partir desta data (inclusive). Até 01/12/2026 a edição fica livre.
  * Saídas administrativas nunca entram neste bloqueio (o caller deve filtrar o tipo).
@@ -416,16 +429,18 @@ export function buildResumoPassagensUltimosDias(
     const ptDe = isoDateToPtBr(isoDe);
     const saemNomes = bundle ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
     const entramNomes = bundle ? listNomesMotoristasServicoNoDia(bundle, isoPara) : [];
-    const passagens = listPassagensServicoDoDia(unlinkedItems, ptDe);
+    const vigente = isPassagemChecklistVigente(isoDe);
+    const passagens = vigente ? listPassagensServicoDoDia(unlinkedItems, ptDe) : [];
     const { keys: passouKeys } = keysMotoristasQuePassaram(passagens);
     const recebeuKeys = keysMotoristasQueReceberam(passagens);
     /**
      * «P» só para quem sai (dia De); «R» só para quem entra (dia Para).
      * O outro selo fica «na» (fundo branco). Pendente = vermelho; ok = verde.
+     * Antes de 01/12/2026 (De) os registos não contam — tudo fica pendente.
      */
     const saem: PassagemChecklistPessoa[] = saemNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
-      const passou = passouKeys.has(key);
+      const passou = vigente && passouKeys.has(key);
       return {
         motorista,
         passou,
@@ -438,7 +453,7 @@ export function buildResumoPassagensUltimosDias(
     const passagemCompleta = saem.length === 0 ? true : saem.every((p) => p.passou);
     const entram: PassagemChecklistPessoa[] = entramNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
-      const recebeu = passagemCompleta && recebeuKeys.has(key);
+      const recebeu = vigente && passagemCompleta && recebeuKeys.has(key);
       return {
         motorista,
         passou: false,
