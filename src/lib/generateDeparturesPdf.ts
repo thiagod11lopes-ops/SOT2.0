@@ -84,13 +84,13 @@ const PDF_SIGNATURE_AFTER_PASSAGEM_GAP_MM = 14;
 /** Altura do bloco título + data no topo de cada folha (mm). */
 const PAGE_HEADER_BLOCK_MM = 16;
 const PDF_SIGNATURE_PLACEHOLDER_HEIGHT_MM = 8;
-/** Altura base das tabelas passa/recebe (passagem de serviço). */
-const PDF_PASSAGEM_TABELAS_BASE_MM = 22;
-const PDF_PASSAGEM_TABELAS_ROW_MM = 9;
-/** Linha mais alta quando há rubrica PNG na tabela Passam/Recebem. */
-const PDF_PASSAGEM_TABELAS_ROW_COM_RUBRICA_MM = 16;
-const PDF_PASSAGEM_TABELA_RUBRICA_W_MM = 28;
-const PDF_PASSAGEM_TABELA_RUBRICA_H_MM = 11;
+/** Altura base das tabelas passa/recebe (passagem de serviço) — compacta. */
+const PDF_PASSAGEM_TABELAS_BASE_MM = 14;
+const PDF_PASSAGEM_TABELAS_ROW_MM = 6.2;
+/** Linha com rubrica PNG na tabela Passam/Recebem — compacta. */
+const PDF_PASSAGEM_TABELAS_ROW_COM_RUBRICA_MM = 9.5;
+const PDF_PASSAGEM_TABELA_RUBRICA_W_MM = 22;
+const PDF_PASSAGEM_TABELA_RUBRICA_H_MM = 7.5;
 
 /** Estima a altura vertical (mm) do bloco de assinatura — alinhado a `drawSignatureBlock`. */
 function estimateSignatureBlockHeightMm(
@@ -454,10 +454,10 @@ function drawPassagemMotoristasTabelas(
   // Sem quebra de folha aqui: texto + tabelas ficam juntos (caller reserva espaço).
   let y = topY + 2;
 
-  const gap = 8;
+  const gap = 6;
   const colW = (totalWidthMm - gap) / 2;
-  const headerH = 7;
-  const radius = 1.2;
+  const headerH = 5.2;
+  const radius = 1;
 
   const drawCard = (
     x: number,
@@ -465,7 +465,7 @@ function drawPassagemMotoristasTabelas(
     nomes: string[],
     rubricasByKey: ReadonlyMap<string, string> | undefined,
   ) => {
-    const cardH = headerH + rows * rowH + 3;
+    const cardH = headerH + rows * rowH + 1.5;
     doc.setFillColor(248, 249, 251);
     doc.setDrawColor(210, 214, 220);
     doc.setLineWidth(0.25);
@@ -477,9 +477,9 @@ function drawPassagemMotoristasTabelas(
     doc.line(x, y + headerH, x + colW, y + headerH);
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
+    doc.setFontSize(6.5);
     doc.setTextColor(40, 45, 55);
-    doc.text(title, x + colW / 2, y + 4.6, { align: "center" });
+    doc.text(title, x + colW / 2, y + 3.5, { align: "center" });
 
     for (let i = 0; i < rows; i++) {
       const rowTop = y + headerH + i * rowH;
@@ -496,28 +496,28 @@ function drawPassagemMotoristasTabelas(
       const hasRubrica = Boolean(rubricaEmbed && isRubricaImageDataUrl(rubricaEmbed));
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
+      doc.setFontSize(6.2);
       doc.setTextColor(20, 20, 20);
-      const nomeLines = doc.splitTextToSize(nome, colW - (hasRubrica ? 34 : 28)) as string[];
-      doc.text(nomeLines[0] ?? "—", x + 3, rowTop + (hasRubrica ? 4.2 : 3.4));
+      const nomeLines = doc.splitTextToSize(nome, colW - (hasRubrica ? 28 : 24)) as string[];
+      doc.text(nomeLines[0] ?? "—", x + 2.5, rowTop + (hasRubrica ? 3.4 : 2.8));
 
-      const sigLeft = x + colW * 0.38;
-      const sigRight = x + colW - 3;
+      const sigLeft = x + colW * 0.4;
+      const sigRight = x + colW - 2.5;
       if (hasRubrica) {
         const imgW = PDF_PASSAGEM_TABELA_RUBRICA_W_MM;
-        const imgH = Math.min(PDF_PASSAGEM_TABELA_RUBRICA_H_MM, rowH - 3);
+        const imgH = Math.min(PDF_PASSAGEM_TABELA_RUBRICA_H_MM, rowH - 2);
         const imgX = sigRight - imgW;
         const imgY = rowTop + (rowH - imgH) / 2;
         addRubricaPngToPdf(doc, rubricaEmbed, imgX, imgY, imgW, imgH);
       } else {
-        const lineY = rowTop + rowH - 2.2;
+        const lineY = rowTop + rowH - 1.6;
         doc.setDrawColor(70, 70, 70);
-        doc.setLineWidth(0.3);
+        doc.setLineWidth(0.25);
         doc.line(sigLeft, lineY, sigRight, lineY);
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(5.5);
+        doc.setFontSize(5);
         doc.setTextColor(120, 120, 120);
-        doc.text("Assinatura", sigLeft, lineY - 1.1);
+        doc.text("Assinatura", sigLeft, lineY - 0.9);
       }
     }
     return cardH;
