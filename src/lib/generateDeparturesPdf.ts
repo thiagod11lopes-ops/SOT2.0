@@ -326,23 +326,15 @@ function drawUnlinkedOccurrenceBlock(
   return y + blockH + 1.5;
 }
 
-/** Agrupa passagens com o mesmo corpo (ex.: texto padrão sem ocorrência). */
-function groupPassagemEntriesByCorpo(
-  entries: PdfOccurrenceEntry[],
-): Array<{ corpo: string; rubricas: string[] }> {
-  const grupos: Array<{ corpo: string; rubricas: string[] }> = [];
+/** Corpos únicos de passagem (texto padrão sem ocorrência não se repete). */
+function corposPassagemUnicos(entries: PdfOccurrenceEntry[]): string[] {
+  const out: string[] = [];
   for (const entry of entries) {
     const corpo = (passagemServicoCorpoTexto(entry.texto) || entry.texto.trim()).trim();
     if (!corpo) continue;
-    const rub = (entry.rubrica ?? "").trim();
-    const existente = grupos.find((g) => g.corpo === corpo);
-    if (existente) {
-      if (rub) existente.rubricas.push(rub);
-    } else {
-      grupos.push({ corpo, rubricas: rub ? [rub] : [] });
-    }
+    if (!out.includes(corpo)) out.push(corpo);
   }
-  return grupos;
+  return out;
 }
 
 function estimatePassagemServicoSectionHeightMm(
@@ -350,81 +342,47 @@ function estimatePassagemServicoSectionHeightMm(
   entries: PdfOccurrenceEntry[],
   blockWidthMm: number,
 ): number {
-  const grupos = groupPassagemEntriesByCorpo(entries);
-  if (grupos.length === 0) return 0;
+  const corpos = corposPassagemUnicos(entries);
+  if (corpos.length === 0) return 0;
   let h = 8; // título
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  for (const g of grupos) {
-    const nRub = g.rubricas.filter((r) => isRubricaImageDataUrl(r)).length;
-    const rubricaW =
-      nRub > 0 ? nRub * (PDF_OCC_RUBRICA_W_MM * PDF_RUBRICA_IMAGE_SCALE + 2) : 0;
-    const textW = Math.max(40, blockWidthMm - rubricaW);
-    const lines = doc.splitTextToSize(g.corpo, textW) as string[];
-    const textH = lines.length * 3.4;
-    const imgH = nRub > 0 ? PDF_OCC_RUBRICA_H_MM * PDF_RUBRICA_IMAGE_SCALE : 0;
-    h += Math.max(textH, imgH) + 3;
+  for (const corpo of corpos) {
+    const lines = doc.splitTextToSize(corpo, blockWidthMm) as string[];
+    h += lines.length * 3.4 + 3;
   }
   return h;
 }
 
-/** Textos de passagem de serviço abaixo da tabela (PDF Ambulância). */
+/**
+ * Só o texto da passagem (sem rubrica ao lado — as rubricas ficam nas tabelas Passam/Recebem).
+ * Não muda de folha: o bloco texto+tabelas é mantido junto pelo caller.
+ */
 function drawPassagemServicoSection(
   doc: jsPDF,
   entries: PdfOccurrenceEntry[],
   leftX: number,
   startY: number,
   blockWidthMm: number,
-  pageH: number,
-  margin: number,
-  tableStartY: number,
-  centerX: number,
-  listTitle: string,
-  dateLabel: string,
-  resolveRubrica: (raw?: string) => string,
-  sigReserveMm: number,
 ): number {
-  const grupos = groupPassagemEntriesByCorpo(entries);
-  if (grupos.length === 0) return startY;
+  const corpos = corposPassagemUnicos(entries);
+  if (corpos.length === 0) return startY;
   let y = startY + 2;
-  const maxContentY = pageH - sigReserveMm;
 
-  const ensureSpace = (needMm: number) => {
-    if (y + needMm <= maxContentY) return;
-    doc.addPage();
-    drawDeparturesPageHeader(doc, centerX, margin, listTitle, dateLabel);
-    y = tableStartY;
-  };
-
-  ensureSpace(10);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
   doc.setTextColor(0, 0, 0);
   doc.text("Passagem de serviço", leftX, y);
   y += 5;
 
-  for (const g of grupos) {
-    const rubricasImg = g.rubricas
-      .map((r) => resolveRubrica(r))
-      .filter((r) => isRubricaImageDataUrl(r));
-    const nRub = rubricasImg.length;
-    const slotW = PDF_OCC_RUBRICA_W_MM * PDF_RUBRICA_IMAGE_SCALE + 2;
-    const rubricaW = nRub > 0 ? nRub * slotW : 0;
-    const textW = Math.max(40, blockWidthMm - rubricaW);
+  for (const corpo of corpos) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    const lines = doc.splitTextToSize(g.corpo, textW) as string[];
-    const textH = lines.length * 3.4;
-    const imgH = nRub > 0 ? PDF_OCC_RUBRICA_H_MM * PDF_RUBRICA_IMAGE_SCALE : 0;
-    const blockH = Math.max(textH, imgH) + 2;
-    ensureSpace(blockH);
+    const lines = doc.splitTextToSize(corpo, blockWidthMm) as string[];
     for (let i = 0; i < lines.length; i++) {
       doc.text(lines[i]!, leftX, y + i * 3.4);
     }
-    rubricasImg.forEach((rub, idx) => {
-      drawOccurrenceRubricaBeside(doc, rub, leftX + textW + 1.5 + idx * slotW, y, blockH);
-    });
-    y += blockH + 1.5;
+    y += lines.length * 3.4 + 1.5;
   }
   return y;
 }
@@ -475,13 +433,6 @@ function drawPassagemMotoristasTabelas(
   leftX: number,
   topY: number,
   totalWidthMm: number,
-  pageH: number,
-  margin: number,
-  tableStartY: number,
-  centerX: number,
-  listTitle: string,
-  dateLabel: string,
-  sigReserveMm: number,
   motoristasQueSaem: readonly string[],
   motoristasQueEntram: readonly string[],
   rubricasPassam: ReadonlyMap<string, string> | undefined,
@@ -496,18 +447,8 @@ function drawPassagemMotoristasTabelas(
     passagemTabelaTemRubricaDigital(entram, rubricasRecebem)
       ? PDF_PASSAGEM_TABELAS_ROW_COM_RUBRICA_MM
       : PDF_PASSAGEM_TABELAS_ROW_MM;
-  const need = estimatePassagemMotoristasTabelasHeightMm(
-    saem,
-    entram,
-    rubricasPassam,
-    rubricasRecebem,
-  );
+  // Sem quebra de folha aqui: texto + tabelas ficam juntos (caller reserva espaço).
   let y = topY + 2;
-  if (y + need > pageH - sigReserveMm) {
-    doc.addPage();
-    drawDeparturesPageHeader(doc, centerX, margin, listTitle, dateLabel);
-    y = tableStartY;
-  }
 
   const gap = 8;
   const colW = (totalWidthMm - gap) / 2;
@@ -911,33 +852,36 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
       unlinkedOccEntries.length > 0
         ? lastPageSigTopY
         : finalY + 4;
+    const textoH = estimatePassagemServicoSectionHeightMm(
+      doc,
+      passagemEntries,
+      TABLE_TOTAL_WIDTH_MM,
+    );
+    const tabelasH = estimatePassagemMotoristasTabelasHeightMm(
+      motoristasQueSaem,
+      motoristasQueEntram,
+      rubricasPassam,
+      rubricasRecebem,
+    );
+    // Texto da passagem + tabelas Passam/Recebem sempre na mesma folha.
+    const blocoPassagemH = textoH + tabelasH + 6;
+    if (y + blocoPassagemH > pageH - sigReserveMm) {
+      doc.addPage();
+      drawDeparturesPageHeader(doc, centerX, margin, params.listTitle, dateLabel);
+      y = tableStartY;
+    }
     y = drawPassagemServicoSection(
       doc,
       passagemEntries,
       leftXContent,
       y,
       TABLE_TOTAL_WIDTH_MM,
-      pageH,
-      margin,
-      tableStartY,
-      centerX,
-      params.listTitle,
-      dateLabel,
-      resolveRubricaEmbed,
-      sigReserveMm + passagemTabelasH + 4,
     );
     y = drawPassagemMotoristasTabelas(
       doc,
       leftXContent,
       y,
       TABLE_TOTAL_WIDTH_MM,
-      pageH,
-      margin,
-      tableStartY,
-      centerX,
-      params.listTitle,
-      dateLabel,
-      sigReserveMm,
       motoristasQueSaem,
       motoristasQueEntram,
       rubricasPassam,
