@@ -672,78 +672,95 @@ body {
   overflow: hidden;
 }
 
-.home-passagem-table-wrap > table,
-.home-passagem-table {
-  width: 100%;
-  height: 100%;
-  font-size: 13.5px !important;
-  line-height: 1.25 !important;
-  border-collapse: separate;
-  border-spacing: 0;
-  table-layout: fixed;
-}
-
-.home-dashboard-font-controlled .home-passagem-panel :is(th, td, p, li, span),
-.home-passagem-panel :is(th, td, p, li, span) {
+.home-dashboard-font-controlled .home-passagem-panel :is(p, li, span, header),
+.home-passagem-panel :is(p, li, span, header) {
   font-size: 13.5px !important;
   line-height: 1.25 !important;
   font-weight: 550;
   text-shadow: none;
 }
 
-.home-passagem-table thead {
+.home-passagem-cols-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  flex-shrink: 0;
+  border-bottom: 1px solid hsl(var(--border));
   background: hsl(var(--muted) / 0.6);
 }
 
-.home-passagem-table thead th {
-  padding: 0.45rem 0.55rem !important;
+.home-passagem-cols-head > span {
+  padding: 0.4rem 0.55rem;
   font-size: 11px !important;
   font-weight: 750 !important;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: hsl(var(--muted-foreground)) !important;
-  border-bottom: 1px solid hsl(var(--border));
-  white-space: nowrap;
-  vertical-align: middle;
 }
 
-.home-passagem-table tbody {
-  height: 100%;
+.home-passagem-cols-head > span + span {
+  border-left: 1px solid hsl(var(--border) / 0.75);
 }
 
-.home-passagem-table tbody tr {
-  height: 33.333%;
+.home-passagem-days {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
 }
 
-.home-passagem-table tbody td {
-  padding: 0.55rem 0.55rem !important;
-  vertical-align: middle;
+.home-passagem-day {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0;
+  flex-direction: column;
   border-bottom: 1px solid hsl(var(--border) / 0.65);
-  color: hsl(var(--foreground)) !important;
 }
 
-.home-passagem-table tbody tr:last-child td {
+.home-passagem-day:last-child {
   border-bottom: none;
 }
 
-.home-passagem-table tbody tr:nth-child(even) {
-  background: hsl(var(--muted) / 0.28);
+.home-passagem-day:nth-child(even) {
+  background: hsl(var(--muted) / 0.22);
 }
 
 .home-passagem-periodo {
-  display: inline-flex;
+  display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.55rem 0.2rem;
   font-size: 13.5px !important;
   font-variant-numeric: tabular-nums;
   font-weight: 700 !important;
   white-space: nowrap;
   color: hsl(var(--foreground)) !important;
+  border-bottom: 1px dashed hsl(var(--border) / 0.55);
 }
 
 .home-passagem-periodo-arrow {
   color: hsl(var(--muted-foreground)) !important;
   font-weight: 600 !important;
+}
+
+.home-passagem-day-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.home-passagem-day-col {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: 0.4rem 0.55rem;
+}
+
+.home-passagem-day-col + .home-passagem-day-col {
+  border-left: 1px solid hsl(var(--border) / 0.65);
 }
 
 .home-passagem-checklist {
@@ -845,6 +862,15 @@ body {
   font-weight: 550 !important;
 }
 
+.home-passagem-section-title {
+  margin: 0;
+  font-size: 20px !important;
+  line-height: 1.2 !important;
+  font-weight: 700 !important;
+  color: hsl(var(--primary)) !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+
 .home-passagem-chip-label {
   margin: 0 0 0.15rem;
   font-size: 9.5px !important;
@@ -868,7 +894,8 @@ body {
   text-shadow: none !important;
 }
 
-.home-passagem-oficina-chips :is(p, li, span) {
+.home-passagem-oficina-chips .home-passagem-chip,
+.home-passagem-oficina-chips .home-passagem-chip-label {
   font-size: 10px !important;
   line-height: 1.2 !important;
 }

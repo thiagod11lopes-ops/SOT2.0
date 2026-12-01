@@ -824,13 +824,11 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                 <Card className={homeFleetFollowCardClass}>
                   <CardHeader
                     className={cn(
-                      "flex shrink-0 flex-row items-start justify-between space-y-0",
+                      "flex shrink-0 flex-row items-start justify-end space-y-0",
                       homeAtrasoAndamentoCompactHeaderClass,
                     )}
                   >
-                    <CardTitle className={cn(homeCardTitleClass, homeFleetCardTitleClass)}>
-                      Passagens de Serviço
-                    </CardTitle>
+                    <CardTitle className="sr-only">Passagens de Serviço</CardTitle>
                     <Button
                       type="button"
                       variant="ghost"
@@ -843,10 +841,12 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                   </CardHeader>
                   <CardContent className={cn(homeFleetFollowContentClass, "gap-1.5 overflow-hidden")}>
                     {showOficinaDestacadas || showPendenciaLimpeza ? (
-                      <div className="home-dashboard-fleet-body home-passagem-oficina-chips shrink-0 space-y-1 overflow-visible pr-0.5">
+                      <div className="home-passagem-oficina-chips shrink-0 space-y-1.5 overflow-visible pr-0.5">
                         {placasNaOficina.length > 0 ? (
-                          <div>
-                            <p className="home-passagem-chip-label">VTR na Oficina</p>
+                          <div className="space-y-1">
+                            <p className={cn(homeCardTitleClass, homeFleetCardTitleClass, "home-passagem-section-title")}>
+                              VTR na Oficina
+                            </p>
                             <ul className="flex flex-wrap gap-1">
                               {placasNaOficina.map(({ placa, observacao }) => {
                                 const tip = observacao.trim();
@@ -864,7 +864,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                           </div>
                         ) : null}
                         {placasDestacadasRdv.length > 0 ? (
-                          <div>
+                          <div className="space-y-1">
                             <p className="home-passagem-chip-label">Destacadas</p>
                             <ul className="flex flex-wrap gap-1">
                               {placasDestacadasRdv.map((placa) => (
@@ -876,7 +876,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                           </div>
                         ) : null}
                         {showPendenciaLimpeza ? (
-                          <div>
+                          <div className="space-y-1">
                             <p className="home-passagem-chip-label">Limpeza</p>
                             <ul className="flex flex-wrap gap-1">
                               {placasPendenciaLimpeza.map((placa) => (
@@ -890,39 +890,39 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                       </div>
                     ) : null}
                     <div className="home-passagem-panel min-h-0 flex-1 overflow-hidden">
-                      <Table
-                        className="home-passagem-table table-fixed"
-                        wrapperClassName="home-passagem-table-wrap"
-                      >
-                        <TableHeader>
-                          <TableRow className="hover:bg-transparent">
-                            <TableHead className="w-[20%]">Período</TableHead>
-                            <TableHead className="w-[40%]">Saiu</TableHead>
-                            <TableHead className="w-[40%]">Entrou</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
+                      <p className={cn(homeCardTitleClass, homeFleetCardTitleClass, "home-passagem-section-title mb-1.5 shrink-0")}>
+                        Passagens de Serviço
+                      </p>
+                      <div className="home-passagem-table-wrap min-h-0 flex-1">
+                        <div className="home-passagem-cols-head" aria-hidden>
+                          <span>Saiu</span>
+                          <span>Entrou</span>
+                        </div>
+                        <div className="home-passagem-days">
                           {resumoPassagensUltimos3Dias.map((dia) => (
-                            <TableRow key={dia.isoDe} className="hover:bg-transparent">
-                              <TableCell>
-                                <span className="home-passagem-periodo" title={`${dia.labelDe} → ${dia.labelPara}`}>
-                                  {formatIsoDatePtBrDayMonth(dia.isoDe)}
-                                  <span className="home-passagem-periodo-arrow" aria-hidden>
-                                    →
-                                  </span>
-                                  {formatIsoDatePtBrDayMonth(dia.isoPara)}
+                            <section key={dia.isoDe} className="home-passagem-day">
+                              <header
+                                className="home-passagem-periodo"
+                                title={`${dia.labelDe} → ${dia.labelPara}`}
+                              >
+                                {formatIsoDatePtBrDayMonth(dia.isoDe)}
+                                <span className="home-passagem-periodo-arrow" aria-hidden>
+                                  →
                                 </span>
-                              </TableCell>
-                              <TableCell>
-                                <PassagemChecklistNomes pessoas={dia.saem} emptyLabel="—" />
-                              </TableCell>
-                              <TableCell>
-                                <PassagemChecklistNomes pessoas={dia.entram} emptyLabel="—" />
-                              </TableCell>
-                            </TableRow>
+                                {formatIsoDatePtBrDayMonth(dia.isoPara)}
+                              </header>
+                              <div className="home-passagem-day-cols">
+                                <div className="home-passagem-day-col">
+                                  <PassagemChecklistNomes pessoas={dia.saem} emptyLabel="—" />
+                                </div>
+                                <div className="home-passagem-day-col">
+                                  <PassagemChecklistNomes pessoas={dia.entram} emptyLabel="—" />
+                                </div>
+                              </div>
+                            </section>
                           ))}
-                        </TableBody>
-                      </Table>
+                        </div>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
