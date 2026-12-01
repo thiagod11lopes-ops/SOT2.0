@@ -22,6 +22,7 @@ import {
   sortDatasPtBr,
 } from "../lib/dateFormat";
 import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers";
+import { mapRubricasPassagemRecebimentoDoDia } from "../lib/passagemServico";
 import { parseHhMm } from "../lib/timeInput";
 import { isPlausibleEmail } from "../lib/departuresReportEmail";
 import {
@@ -82,7 +83,7 @@ export function DeparturesListPage({
     useDepartures();
   const { items: catalogItems } = useCatalogItems();
   const { email: reportEmailDest } = useDeparturesReportEmail();
-  const { entriesForPdf } = useUnlinkedOccurrences();
+  const { entriesForPdf, items: unlinkedOccurrenceItems } = useUnlinkedOccurrences();
   const { bundle: detalheServicoBundle } = useDetalheServico();
   const filterDateId = useId();
   const assinaturaSelectId = useId();
@@ -237,6 +238,9 @@ export function DeparturesListPage({
         incluirPassagemMotoristas && isoPara
           ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoPara)
           : undefined;
+      const rubricasMaps = incluirPassagemMotoristas
+        ? mapRubricasPassagemRecebimentoDoDia(unlinkedOccurrenceItems, d)
+        : null;
       return {
         listTitle: title,
         tipo: filterTipo,
@@ -247,6 +251,8 @@ export function DeparturesListPage({
         motoristasQueSaem,
         motoristasQueEntram,
         motoristasServicoDoDia: motoristasQueSaem,
+        rubricasPassamPorMotorista: rubricasMaps?.passam,
+        rubricasRecebemPorMotorista: rubricasMaps?.recebem,
       };
     });
   }

@@ -19,6 +19,7 @@ import {
   passagemServicoCorpoTexto,
 } from "./passagemServico";
 import { normalizeLegacyDateToPtBr, ptBrToIsoDate } from "./dateFormat";
+import { normalizeDriverKey } from "./vistoriaInspectionShared";
 
 export interface DeparturesPdfSignatures {
   /** Nome do assinante (Divisão de Transporte). */
@@ -82,6 +83,10 @@ const PDF_SIGNATURE_PLACEHOLDER_HEIGHT_MM = 8;
 /** Altura base das tabelas passa/recebe (passagem de serviço). */
 const PDF_PASSAGEM_TABELAS_BASE_MM = 22;
 const PDF_PASSAGEM_TABELAS_ROW_MM = 9;
+/** Linha mais alta quando há rubrica PNG na tabela Passam/Recebem. */
+const PDF_PASSAGEM_TABELAS_ROW_COM_RUBRICA_MM = 16;
+const PDF_PASSAGEM_TABELA_RUBRICA_W_MM = 28;
+const PDF_PASSAGEM_TABELA_RUBRICA_H_MM = 11;
 
 /** Estima a altura vertical (mm) do bloco de assinatura — alinhado a `drawSignatureBlock`. */
 function estimateSignatureBlockHeightMm(
@@ -414,17 +419,38 @@ function normalizeNomesMotoristasPdf(nomes: readonly string[] | undefined): stri
   return out.slice(0, 4);
 }
 
+function passagemTabelaTemRubricaDigital(
+  nomes: readonly string[],
+  rubricasByKey: ReadonlyMap<string, string> | undefined,
+): boolean {
+  if (!rubricasByKey || rubricasByKey.size === 0) return false;
+  return nomes.some((n) => {
+    const key = normalizeDriverKey(n);
+    const raw = key ? rubricasByKey.get(key) : undefined;
+    return Boolean(raw && isRubricaImageDataUrl(raw));
+  });
+}
+
 function estimatePassagemMotoristasTabelasHeightMm(
   saindo: readonly string[],
   entrando: readonly string[],
+  rubricasPassam?: ReadonlyMap<string, string>,
+  rubricasRecebem?: ReadonlyMap<string, string>,
 ): number {
-  const rows = Math.max(normalizeNomesMotoristasPdf(saindo).length, normalizeNomesMotoristasPdf(entrando).length, 2);
-  return PDF_PASSAGEM_TABELAS_BASE_MM + rows * PDF_PASSAGEM_TABELAS_ROW_MM;
+  const saem = normalizeNomesMotoristasPdf(saindo);
+  const entram = normalizeNomesMotoristasPdf(entrando);
+  const rows = Math.max(saem.length, entram.length, 2);
+  const rowH =
+    passagemTabelaTemRubricaDigital(saem, rubricasPassam) ||
+    passagemTabelaTemRubricaDigital(entram, rubricasRecebem)
+      ? PDF_PASSAGEM_TABELAS_ROW_COM_RUBRICA_MM
+      : PDF_PASSAGEM_TABELAS_ROW_MM;
+  return PDF_PASSAGEM_TABELAS_BASE_MM + rows * rowH;
 }
 
 /**
- * Tabelas compactas: à esquerda quem passa (dia De) com linha de assinatura;
- * à direita quem recebe (dia Para) com os nomes.
+ * Tabelas compactas: à esquerda quem passa (dia De); à direita quem recebe (dia Para).
+ * A partir de 01/12/2026: se existir rubrica digital, desenha-a; senão, linha «Assinatura».
  */
 function drawPassagemMotoristasTabelas(
   doc: jsPDF,
@@ -440,11 +466,24 @@ function drawPassagemMotoristasTabelas(
   sigReserveMm: number,
   motoristasQueSaem: readonly string[],
   motoristasQueEntram: readonly string[],
+  rubricasPassam: ReadonlyMap<string, string> | undefined,
+  rubricasRecebem: ReadonlyMap<string, string> | undefined,
+  resolveRubrica: (raw?: string) => string,
 ): number {
   const saem = normalizeNomesMotoristasPdf(motoristasQueSaem);
   const entram = normalizeNomesMotoristasPdf(motoristasQueEntram);
   const rows = Math.max(saem.length, entram.length, 2);
-  const need = estimatePassagemMotoristasTabelasHeightMm(saem, entram);
+  const rowH =
+    passagemTabelaTemRubricaDigital(saem, rubricasPassam) ||
+    passagemTabelaTemRubricaDigital(entram, rubricasRecebem)
+      ? PDF_PASSAGEM_TABELAS_ROW_COM_RUBRICA_MM
+      : PDF_PASSAGEM_TABELAS_ROW_MM;
+  const need = estimatePassagemMotoristasTabelasHeightMm(
+    saem,
+    entram,
+    rubricasPassam,
+    rubricasRecebem,
+  );
   let y = topY + 2;
   if (y + need > pageH - sigReserveMm) {
     doc.addPage();
@@ -455,10 +494,14 @@ function drawPassagemMotoristasTabelas(
   const gap = 8;
   const colW = (totalWidthMm - gap) / 2;
   const headerH = 7;
-  const rowH = PDF_PASSAGEM_TABELAS_ROW_MM;
   const radius = 1.2;
 
-  const drawCard = (x: number, title: string, nomes: string[], withSignature: boolean) => {
+  const drawCard = (
+    x: number,
+    title: string,
+    nomes: string[],
+    rubricasByKey: ReadonlyMap<string, string> | undefined,
+  ) => {
     const cardH = headerH + rows * rowH + 3;
     doc.setFillColor(248, 249, 251);
     doc.setDrawColor(210, 214, 220);
@@ -483,28 +526,42 @@ function drawPassagemMotoristasTabelas(
         doc.line(x + 2, rowTop, x + colW - 2, rowTop);
       }
       const nome = nomes[i] || "—";
+      const key = normalizeDriverKey(nome);
+      const rubricaRaw = key && rubricasByKey ? rubricasByKey.get(key) : undefined;
+      const rubricaEmbed =
+        rubricaRaw && isRubricaImageDataUrl(rubricaRaw) ? resolveRubrica(rubricaRaw) : "";
+      const hasRubrica = Boolean(rubricaEmbed && isRubricaImageDataUrl(rubricaEmbed));
+
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7);
       doc.setTextColor(20, 20, 20);
-      const nomeLines = doc.splitTextToSize(nome, colW - (withSignature ? 28 : 6)) as string[];
-      doc.text(nomeLines[0] ?? "—", x + 3, rowTop + (withSignature ? 3.4 : 5.2));
+      const nomeLines = doc.splitTextToSize(nome, colW - (hasRubrica ? 34 : 28)) as string[];
+      doc.text(nomeLines[0] ?? "—", x + 3, rowTop + (hasRubrica ? 4.2 : 3.4));
 
-      if (withSignature) {
+      const sigLeft = x + colW * 0.38;
+      const sigRight = x + colW - 3;
+      if (hasRubrica) {
+        const imgW = PDF_PASSAGEM_TABELA_RUBRICA_W_MM;
+        const imgH = Math.min(PDF_PASSAGEM_TABELA_RUBRICA_H_MM, rowH - 3);
+        const imgX = sigRight - imgW;
+        const imgY = rowTop + (rowH - imgH) / 2;
+        addRubricaPngToPdf(doc, rubricaEmbed, imgX, imgY, imgW, imgH);
+      } else {
         const lineY = rowTop + rowH - 2.2;
         doc.setDrawColor(70, 70, 70);
         doc.setLineWidth(0.3);
-        doc.line(x + colW * 0.42, lineY, x + colW - 3, lineY);
+        doc.line(sigLeft, lineY, sigRight, lineY);
         doc.setFont("helvetica", "normal");
         doc.setFontSize(5.5);
         doc.setTextColor(120, 120, 120);
-        doc.text("Assinatura", x + colW * 0.42, lineY - 1.1);
+        doc.text("Assinatura", sigLeft, lineY - 1.1);
       }
     }
     return cardH;
   };
 
-  const leftH = drawCard(leftX, "Passam o serviço", saem, true);
-  const rightH = drawCard(leftX + colW + gap, "Recebem o serviço", entram, false);
+  const leftH = drawCard(leftX, "Passam o serviço", saem, rubricasPassam);
+  const rightH = drawCard(leftX + colW + gap, "Recebem o serviço", entram, rubricasRecebem);
   doc.setTextColor(0, 0, 0);
   return y + Math.max(leftH, rightH) + 2;
 }
@@ -521,8 +578,20 @@ export interface DeparturesListPdfParams {
   motoristasQueSaem?: string[];
   /** Motoristas com «S» no dia «Para» (recebem o serviço). */
   motoristasQueEntram?: string[];
+  /** Rubricas digitais de quem passou (chave = normalizeDriverKey). */
+  rubricasPassamPorMotorista?: ReadonlyMap<string, string> | Record<string, string>;
+  /** Rubricas digitais de quem recebeu (chave = normalizeDriverKey). */
+  rubricasRecebemPorMotorista?: ReadonlyMap<string, string> | Record<string, string>;
   /** @deprecated Preferir motoristasQueSaem. */
   motoristasServicoDoDia?: string[];
+}
+
+function toRubricaMap(
+  value: ReadonlyMap<string, string> | Record<string, string> | undefined,
+): Map<string, string> | undefined {
+  if (!value) return undefined;
+  if (value instanceof Map) return value;
+  return new Map(Object.entries(value));
 }
 
 /**
@@ -612,6 +681,15 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
     const raw = (entry.rubrica ?? "").trim();
     if (isRubricaImageDataUrl(raw)) rubricaSources.push(raw);
   }
+  for (const map of [
+    toRubricaMap(params.rubricasPassamPorMotorista),
+    toRubricaMap(params.rubricasRecebemPorMotorista),
+  ]) {
+    if (!map) continue;
+    for (const raw of map.values()) {
+      if (isRubricaImageDataUrl(raw)) rubricaSources.push(raw);
+    }
+  }
   const rubricaEmbedBySource = await prepareRubricaDataUrlMapForPdf(rubricaSources);
 
   const resolveRubricaEmbed = (raw: string | undefined): string => {
@@ -647,8 +725,19 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
     ? (params.motoristasQueSaem ?? params.motoristasServicoDoDia ?? [])
     : [];
   const motoristasQueEntram = mostrarPassagemMotoristasPdf ? (params.motoristasQueEntram ?? []) : [];
+  const rubricasPassam = mostrarPassagemMotoristasPdf
+    ? toRubricaMap(params.rubricasPassamPorMotorista)
+    : undefined;
+  const rubricasRecebem = mostrarPassagemMotoristasPdf
+    ? toRubricaMap(params.rubricasRecebemPorMotorista)
+    : undefined;
   const passagemTabelasH = mostrarPassagemMotoristasPdf
-    ? estimatePassagemMotoristasTabelasHeightMm(motoristasQueSaem, motoristasQueEntram)
+    ? estimatePassagemMotoristasTabelasHeightMm(
+        motoristasQueSaem,
+        motoristasQueEntram,
+        rubricasPassam,
+        rubricasRecebem,
+      )
     : 0;
   const passagemReserveMm = mostrarPassagemMotoristasPdf
     ? estimatePassagemServicoSectionHeightMm(doc, passagemEntries, TABLE_TOTAL_WIDTH_MM) +
@@ -833,6 +922,9 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
       sigReserveMm,
       motoristasQueSaem,
       motoristasQueEntram,
+      rubricasPassam,
+      rubricasRecebem,
+      resolveRubricaEmbed,
     );
     lastPageSigTopY = y + 4;
   }

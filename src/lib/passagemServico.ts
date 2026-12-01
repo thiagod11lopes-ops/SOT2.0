@@ -145,6 +145,29 @@ function formatListaNomesPt(nomes: readonly string[]): string {
  * (ex.: texto padrão sem ocorrência), mostra uma vez com os nomes; se forem
  * diferentes, lista cada bloco.
  */
+/**
+ * Rubricas digitais do dia De: quem passou (`passam`) e quem recebeu (`recebem`),
+ * chave = {@link normalizeDriverKey}.
+ */
+export function mapRubricasPassagemRecebimentoDoDia(
+  items: readonly UnlinkedDepartureOccurrence[],
+  dataDePtBr: string,
+): { passam: Map<string, string>; recebem: Map<string, string> } {
+  const passam = new Map<string, string>();
+  const recebem = new Map<string, string>();
+  for (const p of listPassagensServicoDoDia(items, dataDePtBr)) {
+    const quemPassou = normalizeDriverKey(p.motorista ?? "");
+    const rubPassou = (p.rubrica ?? "").trim();
+    if (quemPassou && rubPassou) passam.set(quemPassou, rubPassou);
+    for (const r of p.rubricasRecebimento ?? []) {
+      const quemRecebeu = normalizeDriverKey(r.motorista);
+      const rubRecebeu = (r.rubrica ?? "").trim();
+      if (quemRecebeu && rubRecebeu) recebem.set(quemRecebeu, rubRecebeu);
+    }
+  }
+  return { passam, recebem };
+}
+
 export function formatTextosPassagensParaRecebimento(
   passagens: readonly UnlinkedDepartureOccurrence[],
 ): string {
