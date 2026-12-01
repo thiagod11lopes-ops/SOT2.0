@@ -9,9 +9,9 @@ export const OLEO_MESES_INTERVALO = 6;
 /** IndexedDB — mesmo mapa usado em Manutenções (troca de óleo). */
 export const OIL_MAINTENANCE_STORAGE_KEY = "sot-oil-maintenance-v1";
 
-/** Dashboard: alerta se faltam menos de N km para o limite de 10.000 km. */
+/** Limiar de proximidade por km (frases / alertas auxiliares; o card da home usa só KM excedido). */
 export const OLEO_ALERTA_KM_RESTANTES = 100;
-/** Dashboard: alerta se faltam no máximo N dias para o limite de 6 meses após a última troca. */
+/** Limiar de proximidade por prazo de 6 meses (frases / alertas auxiliares). */
 export const OLEO_ALERTA_DIAS_PRAZO = 7;
 
 export type TrocaOleoRegistro = {

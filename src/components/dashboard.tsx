@@ -46,7 +46,6 @@ import { departuresTableShadowClass } from "../lib/uiShadows";
 import {
   getRegistroTrocaOleo,
   maiorKmChegadaPorViatura,
-  OLEO_ALERTA_KM_RESTANTES,
   statusTrocaOleo,
   viaturasCatalogoUnicas,
 } from "../lib/oilMaintenance";
@@ -266,17 +265,29 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
     () => viaturasCatalogoUnicas(items.viaturasAdministrativas, items.ambulancias),
     [items.viaturasAdministrativas, items.ambulancias],
   );
-  /** Card da home: só alerta por quilometragem (não por tempo de uso). */
+  /**
+   * Card da home: só viaturas com KM excedido (mesma regra da coluna «KM Excedido»
+   * em Manutenções). Não inclui alerta só por tempo de uso. KM atual = maior KM
+   * chegada nas saídas (igual à aba Manutenções).
+   */
   const linhasOleoCardPorKm = useMemo(() => {
     return placasCatalogo
       .map((placa) => {
-        const kmAtual = maiorKmChegadaPorViatura(departuresAtivas, placa);
+        const kmAtual = maiorKmChegadaPorViatura(departures, placa);
         const st = statusTrocaOleo(kmAtual, getRegistroTrocaOleo(mapaOleo, placa));
-        return { placa, st };
+        return { placa, st, kmAtual };
       })
-      .filter(({ st }) => st.temRegistro && st.kmRestantes !== null && st.kmRestantes < OLEO_ALERTA_KM_RESTANTES)
-      .sort((a, b) => a.placa.localeCompare(b.placa, "pt-BR"));
-  }, [placasCatalogo, departuresAtivas, mapaOleo]);
+      .filter(({ st }) => st.temRegistro && st.porKm)
+      .sort((a, b) => {
+        const excesso = (row: { kmAtual: number | null; st: typeof a.st }) =>
+          row.kmAtual !== null && row.st.kmLimite !== null
+            ? row.kmAtual - row.st.kmLimite
+            : 0;
+        const d = excesso(b) - excesso(a);
+        if (d !== 0) return d;
+        return a.placa.localeCompare(b.placa, "pt-BR");
+      });
+  }, [placasCatalogo, departures, mapaOleo]);
   /** Atualiza saídas administrativas, alarmes e atraso quando o relógio avança (30s para o card de alarme aproximar-se do minuto configurado). */
   const [rdvOficinaTick, setRdvOficinaTick] = useState(0);
   const [dashboardFontScale, setDashboardFontScale] = useState(() => {
