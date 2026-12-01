@@ -873,7 +873,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                     )}
                   >
                     <CardTitle className={cn(homeCardTitleClass, homeFleetCardTitleClass)}>
-                      Passagem de SVC últimos 3 dias
+                      Passagens de Serviço
                     </CardTitle>
                     <Button
                       type="button"
@@ -890,7 +890,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                       <div className="home-dashboard-fleet-body home-passagem-oficina-chips shrink-0 space-y-1 overflow-visible pr-0.5">
                         {placasNaOficina.length > 0 ? (
                           <div>
-                            <p className="home-passagem-chip-label">Oficina</p>
+                            <p className="home-passagem-chip-label">VTR na Oficina</p>
                             <ul className="flex flex-wrap gap-1">
                               {placasNaOficina.map(({ placa, observacao }) => {
                                 const tip = observacao.trim();
@@ -936,19 +936,19 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                     <div className="home-passagem-panel min-h-0 flex-1 overflow-hidden">
                       <Table
                         className="home-passagem-table table-fixed"
-                        wrapperClassName="home-passagem-table-wrap h-full overflow-auto"
+                        wrapperClassName="home-passagem-table-wrap"
                       >
                         <TableHeader>
                           <TableRow className="hover:bg-transparent">
-                            <TableHead className="w-[22%]">Período</TableHead>
-                            <TableHead className="w-[39%]">Saiu</TableHead>
-                            <TableHead className="w-[39%]">Entrou</TableHead>
+                            <TableHead className="w-[20%]">Período</TableHead>
+                            <TableHead className="w-[40%]">Saiu</TableHead>
+                            <TableHead className="w-[40%]">Entrou</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {resumoPassagensUltimos3Dias.map((dia) => (
-                            <TableRow key={dia.isoDe} className="align-top hover:bg-transparent">
-                              <TableCell className="align-top">
+                            <TableRow key={dia.isoDe} className="hover:bg-transparent">
+                              <TableCell>
                                 <span className="home-passagem-periodo" title={`${dia.labelDe} → ${dia.labelPara}`}>
                                   {formatIsoDatePtBrDayMonth(dia.isoDe)}
                                   <span className="home-passagem-periodo-arrow" aria-hidden>
@@ -957,10 +957,10 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                   {formatIsoDatePtBrDayMonth(dia.isoPara)}
                                 </span>
                               </TableCell>
-                              <TableCell className="align-top">
+                              <TableCell>
                                 <PassagemChecklistNomes pessoas={dia.saem} emptyLabel="—" />
                               </TableCell>
-                              <TableCell className="align-top">
+                              <TableCell>
                                 <PassagemChecklistNomes pessoas={dia.entram} emptyLabel="—" />
                               </TableCell>
                             </TableRow>

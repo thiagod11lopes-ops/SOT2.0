@@ -651,53 +651,73 @@ body {
   line-height: 1.22;
 }
 
-/* Tabela compacta de passagem de serviço (home) — sobrescreve o 17px da faixa frota. */
+/* Tabela de passagem de serviço (home): ocupa a altura do card com tipografia legível. */
 .home-passagem-panel {
   display: flex;
   min-height: 0;
+  flex: 1 1 auto;
   flex-direction: column;
 }
 
 .home-passagem-table-wrap {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
   border: 1px solid hsl(var(--border) / 0.9);
-  border-radius: 0.5rem;
+  border-radius: 0.55rem;
   background: hsl(var(--card));
   box-shadow: inset 0 1px 0 hsl(var(--background) / 0.6);
+  overflow: hidden;
 }
 
+.home-passagem-table-wrap > table,
 .home-passagem-table {
-  font-size: 11px !important;
-  line-height: 1.15 !important;
+  width: 100%;
+  height: 100%;
+  font-size: 13.5px !important;
+  line-height: 1.25 !important;
   border-collapse: separate;
   border-spacing: 0;
+  table-layout: fixed;
 }
 
 .home-dashboard-font-controlled .home-passagem-panel :is(th, td, p, li, span),
 .home-passagem-panel :is(th, td, p, li, span) {
-  font-size: 11px !important;
-  line-height: 1.15 !important;
-  font-weight: 500;
+  font-size: 13.5px !important;
+  line-height: 1.25 !important;
+  font-weight: 550;
   text-shadow: none;
 }
 
 .home-passagem-table thead {
-  background: hsl(var(--muted) / 0.55);
+  background: hsl(var(--muted) / 0.6);
 }
 
 .home-passagem-table thead th {
-  padding: 0.28rem 0.4rem !important;
-  font-size: 9.5px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.04em;
+  padding: 0.45rem 0.55rem !important;
+  font-size: 11px !important;
+  font-weight: 750 !important;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: hsl(var(--muted-foreground)) !important;
   border-bottom: 1px solid hsl(var(--border));
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+.home-passagem-table tbody {
+  height: 100%;
+}
+
+.home-passagem-table tbody tr {
+  height: 33.333%;
 }
 
 .home-passagem-table tbody td {
-  padding: 0.32rem 0.4rem !important;
-  vertical-align: top;
+  padding: 0.55rem 0.55rem !important;
+  vertical-align: middle;
   border-bottom: 1px solid hsl(var(--border) / 0.65);
   color: hsl(var(--foreground)) !important;
 }
@@ -713,22 +733,23 @@ body {
 .home-passagem-periodo {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.3rem;
+  font-size: 13.5px !important;
   font-variant-numeric: tabular-nums;
-  font-weight: 650 !important;
+  font-weight: 700 !important;
   white-space: nowrap;
   color: hsl(var(--foreground)) !important;
 }
 
 .home-passagem-periodo-arrow {
   color: hsl(var(--muted-foreground)) !important;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
 }
 
 .home-passagem-checklist {
   display: flex;
   flex-direction: column;
-  gap: 0.12rem;
+  gap: 0.35rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -738,31 +759,31 @@ body {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 0.28rem;
+  gap: 0.4rem;
 }
 
 .home-passagem-checks {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 0.14rem;
+  gap: 0.22rem;
 }
 
 .home-passagem-check {
   display: inline-flex;
-  height: 0.85rem;
-  min-width: 0.85rem;
+  height: 1.15rem;
+  min-width: 1.15rem;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.15rem;
-  padding: 0 0.1rem;
+  border: 1.5px solid hsl(var(--border));
+  border-radius: 0.22rem;
+  padding: 0 0.12rem;
   line-height: 1;
 }
 
 .home-passagem-check-letter {
-  font-size: 8px !important;
+  font-size: 10.5px !important;
   font-weight: 800 !important;
   letter-spacing: 0;
   line-height: 1 !important;
@@ -814,12 +835,14 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: hsl(var(--foreground)) !important;
-  font-weight: 550 !important;
+  font-size: 13.5px !important;
+  font-weight: 650 !important;
 }
 
 .home-passagem-empty {
   color: hsl(var(--muted-foreground)) !important;
-  font-weight: 500 !important;
+  font-size: 13px !important;
+  font-weight: 550 !important;
 }
 
 .home-passagem-chip-label {
