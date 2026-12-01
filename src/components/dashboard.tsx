@@ -1,5 +1,6 @@
 import {
   Building2,
+  Check,
   ClipboardList,
   Droplets,
   GripVertical,
@@ -21,7 +22,12 @@ import {
   RDV_STORAGE_EVENT,
 } from "../lib/relatorioDiarioViaturasStorage";
 import { getCurrentDatePtBr, isDepartureDateSameLocalDay, isoDateToPtBr } from "../lib/dateFormat";
-import { listPassagensServicoDoDia } from "../lib/passagemServico";
+import {
+  buildResumoPassagensUltimosDias,
+  listPassagensServicoDoDia,
+  type PassagemChecklistPessoa,
+  type SituacaoPassagemDia,
+} from "../lib/passagemServico";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import type { UnlinkedDepartureOccurrence } from "../types/unlinkedOccurrence";
 import {
@@ -163,6 +169,64 @@ function isoDateFromDate(date: Date): string {
 }
 
 type StatusPassagemDiaHome = "ok" | "sem_passagem" | "sem_recebimento";
+
+function badgeClassSituacaoPassagem(situacao: SituacaoPassagemDia): string {
+  switch (situacao) {
+    case "completo":
+      return "border-emerald-600/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300";
+    case "recebimento_parcial":
+    case "passagem_parcial":
+      return "border-orange-500/50 bg-orange-500/10 text-orange-800 dark:text-orange-300";
+    case "aguardando_recebimento":
+      return "border-amber-500/45 bg-amber-500/10 text-amber-900 dark:text-amber-200";
+    case "ninguem_passou":
+      return "border-orange-600/70 bg-orange-500 text-white";
+    case "sem_escala":
+    default:
+      return "border-[hsl(var(--border))] bg-[hsl(var(--muted))]/50 text-[hsl(var(--muted-foreground))]";
+  }
+}
+
+function PassagemChecklistNomes({
+  pessoas,
+  emptyLabel,
+  feitoLabel,
+  pendenteLabel,
+}: {
+  pessoas: readonly PassagemChecklistPessoa[];
+  emptyLabel: string;
+  feitoLabel: string;
+  pendenteLabel: string;
+}) {
+  if (pessoas.length === 0) {
+    return (
+      <span className={cn("text-[0.75em] text-[hsl(var(--muted-foreground))]", homeBodyEmphasisClass)}>
+        {emptyLabel}
+      </span>
+    );
+  }
+  return (
+    <ul className="space-y-1">
+      {pessoas.map((p) => (
+        <li key={p.motorista} className="flex min-w-0 items-start gap-1.5">
+          <span
+            className={cn(
+              "mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border",
+              p.feito
+                ? "border-emerald-600/70 bg-emerald-500 text-white"
+                : "border-[hsl(var(--border))] bg-[hsl(var(--background))]",
+            )}
+            title={p.feito ? feitoLabel : pendenteLabel}
+            aria-label={`${p.motorista}: ${p.feito ? feitoLabel : pendenteLabel}`}
+          >
+            {p.feito ? <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden /> : null}
+          </span>
+          <span className={cn("min-w-0 leading-snug", homeBodyEmphasisClass)}>{p.motorista}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Dias anteriores a hoje:
@@ -406,8 +470,12 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
   const showInoperantesCard =
     !alarmeBloqueiaSecoesOperacionais && placasInoperantesOrdenadas.length > 0;
   const showOleoCard = !alarmeBloqueiaSecoesOperacionais && showTrocasOleoHome;
-  const showOficinaLimpezaCard =
-    !alarmeBloqueiaSecoesOperacionais && (showOficinaDestacadas || showPendenciaLimpeza);
+  const resumoPassagensUltimos3Dias = useMemo(
+    () => buildResumoPassagensUltimosDias(detalheServicoBundle, unlinkedOccurrenceItems, 3),
+    [detalheServicoBundle, unlinkedOccurrenceItems],
+  );
+  /** Card da faixa: oficina/limpeza e/ou tabela de passagem (substitui a imagem da ambulância). */
+  const showOficinaLimpezaCard = !alarmeBloqueiaSecoesOperacionais;
   const showFleetRow =
     showSemVistoriaCard || showInoperantesCard || showOleoCard || showOficinaLimpezaCard;
   const showFainasCard = !alarmeBloqueiaSecoesOperacionais && showFainasGerais;
@@ -810,7 +878,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                     )}
                   >
                     <CardTitle className={cn(homeCardTitleClass, homeFleetCardTitleClass)}>
-                      Oficina, Destacadas e Limpeza
+                      Passagem de serviço
                     </CardTitle>
                     <Button
                       type="button"
@@ -822,75 +890,124 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                       <Sparkles className={homeAtrasoAndamentoCompactIconClass} />
                     </Button>
                   </CardHeader>
-                  <CardContent className={cn(homeFleetFollowContentClass, "gap-1 overflow-hidden")}>
-                    <div className="home-dashboard-fleet-body shrink-0 space-y-2 overflow-visible pr-1">
-                      {placasNaOficina.length > 0 ? (
-                        <div>
-                          <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Viaturas na Oficina</p>
-                          <ul className="flex flex-wrap gap-1.5">
-                            {placasNaOficina.map(({ placa, observacao }) => {
-                              const tip = observacao.trim();
-                              return (
+                  <CardContent className={cn(homeFleetFollowContentClass, "gap-2 overflow-hidden")}>
+                    {showOficinaDestacadas || showPendenciaLimpeza ? (
+                      <div className="home-dashboard-fleet-body shrink-0 space-y-2 overflow-visible pr-1">
+                        {placasNaOficina.length > 0 ? (
+                          <div>
+                            <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Viaturas na Oficina</p>
+                            <ul className="flex flex-wrap gap-1.5">
+                              {placasNaOficina.map(({ placa, observacao }) => {
+                                const tip = observacao.trim();
+                                return (
+                                  <li
+                                    key={`fleet-of-${placa}`}
+                                    title={tip || undefined}
+                                    className={cn(
+                                      "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-0.5 font-mono",
+                                      homeBodyEmphasisClass,
+                                      tip && "cursor-help",
+                                    )}
+                                  >
+                                    {placa}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        ) : null}
+                        {placasDestacadasRdv.length > 0 ? (
+                          <div>
+                            <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Viaturas Destacadas</p>
+                            <ul className="flex flex-wrap gap-1.5">
+                              {placasDestacadasRdv.map((placa) => (
                                 <li
-                                  key={`fleet-of-${placa}`}
-                                  title={tip || undefined}
+                                  key={`fleet-dest-${placa}`}
                                   className={cn(
                                     "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-0.5 font-mono",
                                     homeBodyEmphasisClass,
-                                    tip && "cursor-help",
                                   )}
                                 >
                                   {placa}
                                 </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      ) : null}
-                      {placasDestacadasRdv.length > 0 ? (
-                        <div>
-                          <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Viaturas Destacadas</p>
-                          <ul className="flex flex-wrap gap-1.5">
-                            {placasDestacadasRdv.map((placa) => (
-                              <li
-                                key={`fleet-dest-${placa}`}
-                                className={cn(
-                                  "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-0.5 font-mono",
-                                  homeBodyEmphasisClass,
-                                )}
-                              >
-                                {placa}
-                              </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                        {showPendenciaLimpeza ? (
+                          <div>
+                            <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Pendência de limpeza</p>
+                            <ul className="flex flex-wrap gap-1.5">
+                              {placasPendenciaLimpeza.map((placa) => (
+                                <li
+                                  key={`fleet-limp-${placa}`}
+                                  className={cn(
+                                    "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-0.5 font-mono",
+                                    homeBodyEmphasisClass,
+                                  )}
+                                >
+                                  {placa}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <div className="home-dashboard-fleet-body min-h-0 flex-1 overflow-y-auto pr-0.5">
+                      <p className={cn(homeFluidCardTitleClass, "mb-2")}>Últimos 3 dias</p>
+                      <div className="overflow-x-auto rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+                        <Table className="table-fixed" wrapperClassName="overflow-visible">
+                          <TableHeader>
+                            <TableRow className="hover:bg-transparent">
+                              <TableHead className={cn("w-[22%]", homeCompactHeadClass)}>Período</TableHead>
+                              <TableHead className={cn("w-[28%]", homeCompactHeadClass)}>Saiu</TableHead>
+                              <TableHead className={cn("w-[28%]", homeCompactHeadClass)}>Entrou</TableHead>
+                              <TableHead className={cn("w-[22%]", homeCompactHeadClass)}>Situação</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {resumoPassagensUltimos3Dias.map((dia) => (
+                              <TableRow key={dia.isoDe} className="align-top">
+                                <TableCell className={cn("align-top", homeBodyEmphasisClass)}>
+                                  <span className="font-semibold tabular-nums text-[hsl(var(--foreground))]">
+                                    {formatIsoDatePtBrShort(dia.isoDe)}
+                                  </span>
+                                  <span className="mt-0.5 block text-[0.7em] text-[hsl(var(--muted-foreground))]">
+                                    → {formatIsoDatePtBrShort(dia.isoPara)}
+                                  </span>
+                                </TableCell>
+                                <TableCell className="align-top">
+                                  <PassagemChecklistNomes
+                                    pessoas={dia.saem}
+                                    emptyLabel="Sem escala"
+                                    feitoLabel="Passou"
+                                    pendenteLabel="Não passou"
+                                  />
+                                </TableCell>
+                                <TableCell className="align-top">
+                                  <PassagemChecklistNomes
+                                    pessoas={dia.entram}
+                                    emptyLabel="Sem escala"
+                                    feitoLabel="Recebeu"
+                                    pendenteLabel="Não recebeu"
+                                  />
+                                </TableCell>
+                                <TableCell className="align-top">
+                                  <span
+                                    className={cn(
+                                      "inline-flex max-w-full rounded-md border px-1.5 py-0.5 text-[0.7em] font-semibold leading-snug",
+                                      badgeClassSituacaoPassagem(dia.situacao),
+                                    )}
+                                  >
+                                    {dia.situacaoLabel}
+                                  </span>
+                                </TableCell>
+                              </TableRow>
                             ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                      {showPendenciaLimpeza ? (
-                        <div>
-                          <p className={cn(homeFluidCardTitleClass, "mb-1.5")}>Pendência de limpeza</p>
-                          <ul className="flex flex-wrap gap-1.5">
-                            {placasPendenciaLimpeza.map((placa) => (
-                              <li
-                                key={`fleet-limp-${placa}`}
-                                className={cn(
-                                  "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-0.5 font-mono",
-                                  homeBodyEmphasisClass,
-                                )}
-                              >
-                                {placa}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="relative -mx-5 min-h-0 flex-1 self-stretch">
-                      <img
-                        src={`${import.meta.env.BASE_URL}ambulancia-oficina.png?v=2`}
-                        alt=""
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom"
-                      />
+                          </TableBody>
+                        </Table>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

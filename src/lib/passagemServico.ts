@@ -3,11 +3,27 @@ import { listNomesMotoristasServicoNoDia } from "./detalheServicoDayMarkers";
 import {
   addDaysPtBr,
   getCurrentDatePtBr,
+  isoDateToPtBr,
   normalizeLegacyDateToPtBr,
+  parseIsoDateToDate,
   ptBrToIsoDate,
 } from "./dateFormat";
 import { normalizeDriverKey } from "./vistoriaInspectionShared";
 import type { UnlinkedDepartureOccurrence } from "../types/unlinkedOccurrence";
+
+function formatIsoLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function addDaysIso(iso: string, delta: number): string {
+  const d = parseIsoDateToDate(iso);
+  if (!d) return iso;
+  d.setDate(d.getDate() + delta);
+  return formatIsoLocal(d);
+}
 
 /** Prefixo gravado no texto da ocorrência desvinculada de passagem de serviço. */
 export const PASSAGEM_SERVICO_TEXTO_PREFIX = "[Passagem de serviço";
@@ -173,4 +189,143 @@ export function alertIfRegistroBloqueadoPorPassagemPendente(
   if (!r.blocked) return false;
   if (typeof window !== "undefined") window.alert(r.message);
   return true;
+}
+
+export type PassagemChecklistPessoa = {
+  motorista: string;
+  feito: boolean;
+};
+
+export type SituacaoPassagemDia =
+  | "sem_escala"
+  | "ninguem_passou"
+  | "passagem_parcial"
+  | "aguardando_recebimento"
+  | "recebimento_parcial"
+  | "completo";
+
+export type PassagemDiaResumo = {
+  isoDe: string;
+  isoPara: string;
+  labelDe: string;
+  labelPara: string;
+  saem: PassagemChecklistPessoa[];
+  entram: PassagemChecklistPessoa[];
+  situacao: SituacaoPassagemDia;
+  situacaoLabel: string;
+};
+
+function keysMotoristasQuePassaram(
+  passagens: readonly UnlinkedDepartureOccurrence[],
+): { keys: Set<string>; legadoSemNome: boolean } {
+  const keys = new Set<string>();
+  let legadoSemNome = false;
+  for (const p of passagens) {
+    const nome = (p.motorista ?? "").trim();
+    if (nome) keys.add(normalizeDriverKey(nome));
+    else if ((p.rubrica ?? "").trim() || (p.texto ?? "").trim()) legadoSemNome = true;
+  }
+  return { keys, legadoSemNome };
+}
+
+function keysMotoristasQueReceberam(
+  passagens: readonly UnlinkedDepartureOccurrence[],
+): Set<string> {
+  const keys = new Set<string>();
+  for (const p of passagens) {
+    for (const r of p.rubricasRecebimento ?? []) {
+      const nome = (r.motorista ?? "").trim();
+      if (!nome || !(r.rubrica ?? "").trim()) continue;
+      keys.add(normalizeDriverKey(nome));
+    }
+  }
+  return keys;
+}
+
+function situacaoPassagemDia(
+  saem: readonly PassagemChecklistPessoa[],
+  entram: readonly PassagemChecklistPessoa[],
+): { situacao: SituacaoPassagemDia; situacaoLabel: string } {
+  if (saem.length === 0 && entram.length === 0) {
+    return { situacao: "sem_escala", situacaoLabel: "Sem escala" };
+  }
+  const nPassou = saem.filter((p) => p.feito).length;
+  const nRecebeu = entram.filter((p) => p.feito).length;
+  const todosPassaram = saem.length > 0 && nPassou === saem.length;
+  const todosReceberam = entram.length > 0 && nRecebeu === entram.length;
+
+  if (nPassou === 0) {
+    return { situacao: "ninguem_passou", situacaoLabel: "Ninguém passou" };
+  }
+  if (!todosPassaram) {
+    return {
+      situacao: "passagem_parcial",
+      situacaoLabel: `Passagem parcial (${nPassou}/${saem.length})`,
+    };
+  }
+  if (entram.length === 0) {
+    return { situacao: "aguardando_recebimento", situacaoLabel: "Passagem feita" };
+  }
+  if (nRecebeu === 0) {
+    return { situacao: "aguardando_recebimento", situacaoLabel: "Aguardando recebimento" };
+  }
+  if (!todosReceberam) {
+    return {
+      situacao: "recebimento_parcial",
+      situacaoLabel: `Recebimento parcial (${nRecebeu}/${entram.length})`,
+    };
+  }
+  return { situacao: "completo", situacaoLabel: "Completo" };
+}
+
+/**
+ * Resumo dos últimos `dias` períodos De→Para (ontem e dias anteriores),
+ * com checklist por motorista que sai / entra.
+ */
+export function buildResumoPassagensUltimosDias(
+  bundle: DetalheServicoBundle | null | undefined,
+  unlinkedItems: readonly UnlinkedDepartureOccurrence[],
+  dias = 3,
+  agora: Date = new Date(),
+): PassagemDiaResumo[] {
+  const isoHoje = formatIsoLocal(agora);
+  const out: PassagemDiaResumo[] = [];
+  for (let i = 1; i <= dias; i++) {
+    const isoDe = addDaysIso(isoHoje, -i);
+    const isoPara = addDaysIso(isoDe, 1);
+    const ptDe = isoDateToPtBr(isoDe);
+    const saemNomes = bundle ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
+    const entramNomes = bundle ? listNomesMotoristasServicoNoDia(bundle, isoPara) : [];
+    const passagens = listPassagensServicoDoDia(unlinkedItems, ptDe);
+    const { keys: passouKeys, legadoSemNome } = keysMotoristasQuePassaram(passagens);
+    const recebeuKeys = keysMotoristasQueReceberam(passagens);
+    const saem: PassagemChecklistPessoa[] = saemNomes.map((motorista) => {
+      const key = normalizeDriverKey(motorista);
+      const feito =
+        passouKeys.has(key) || (legadoSemNome && passagens.length > 0 && passouKeys.size === 0);
+      return { motorista, feito };
+    });
+    // Recebimento só conta se a passagem do plantão estiver completa (ou legado sem nomes).
+    const passagemCompleta =
+      saem.length === 0
+        ? passagens.length > 0
+        : saem.every((p) => p.feito);
+    const entram: PassagemChecklistPessoa[] = entramNomes.map((motorista) => {
+      const key = normalizeDriverKey(motorista);
+      const feito = passagemCompleta && recebeuKeys.has(key);
+      return { motorista, feito };
+    });
+    const { situacao, situacaoLabel } = situacaoPassagemDia(saem, entram);
+    out.push({
+      isoDe,
+      isoPara,
+      labelDe: ptDe,
+      labelPara: isoDateToPtBr(isoPara),
+      saem,
+      entram,
+      situacao,
+      situacaoLabel,
+    });
+  }
+  return out;
 }
