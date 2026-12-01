@@ -20,14 +20,12 @@ import {
   getRdvPlacasPorSituacaoForDate,
   RDV_STORAGE_EVENT,
 } from "../lib/relatorioDiarioViaturasStorage";
-import { getCurrentDatePtBr, isDepartureDateSameLocalDay, isoDateToPtBr } from "../lib/dateFormat";
+import { getCurrentDatePtBr, isDepartureDateSameLocalDay } from "../lib/dateFormat";
 import {
   buildResumoPassagensUltimosDias,
-  listPassagensServicoDoDia,
   type PassagemChecklistPessoa,
 } from "../lib/passagemServico";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
-import type { UnlinkedDepartureOccurrence } from "../types/unlinkedOccurrence";
 import {
   buildViaturasPorMotoristaMap,
   listPendenciasVistoriaEscalaSComPlacas,
@@ -173,8 +171,6 @@ function isoDateFromDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-type StatusPassagemDiaHome = "ok" | "sem_passagem" | "sem_recebimento";
-
 function PassagemChecklistNomes({
   pessoas,
   emptyLabel,
@@ -221,25 +217,6 @@ function PassagemChecklistNomes({
       })}
     </ul>
   );
-}
-
-/**
- * Dias anteriores a hoje:
- * - sem passagem → campo laranja sólido;
- * - passagem feita mas sem recebimento → só bordas laranjas.
- */
-function statusPassagemServicoDiaAnterior(
-  isoDia: string,
-  isoHoje: string,
-  unlinkedItems: readonly UnlinkedDepartureOccurrence[],
-): StatusPassagemDiaHome {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDia) || isoDia >= isoHoje) return "ok";
-  const ptBr = isoDateToPtBr(isoDia);
-  const passagens = listPassagensServicoDoDia(unlinkedItems, ptBr);
-  if (passagens.length === 0) return "sem_passagem";
-  const ultima = passagens[passagens.length - 1]!;
-  const temRecebimento = (ultima.rubricasRecebimento ?? []).some((r) => (r.rubrica ?? "").trim().length > 0);
-  return temRecebimento ? "ok" : "sem_recebimento";
 }
 
 export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegistro> }) {
@@ -676,12 +653,6 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                 <CardContent className={homeAtrasoAndamentoCompactContentClass}>
                   <div className="home-dashboard-fleet-body space-y-3">
                     {pendenciasVistoriaUltimos3Dias.map((dia) => {
-                      const isoHoje = isoDateFromDate(new Date());
-                      const statusPassagem = statusPassagemServicoDiaAnterior(
-                        dia.iso,
-                        isoHoje,
-                        unlinkedOccurrenceItems,
-                      );
                       return (
                       <div key={dia.iso} className="min-w-0">
                         <div className="home-dashboard-departures-panel overflow-visible rounded-md border border-[hsl(var(--border))]">
@@ -694,22 +665,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                 <TableHead className={cn("w-[45%]", homeCompactHeadClass)}>
                                   <span className="inline-flex w-full items-baseline justify-between gap-2">
                                     <span>Viaturas</span>
-                                    <span
-                                      className={cn(
-                                        "whitespace-nowrap tabular-nums",
-                                        statusPassagem === "sem_passagem" &&
-                                          "inline-block shrink-0 rounded-md border border-orange-600/90 bg-orange-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm",
-                                        statusPassagem === "sem_recebimento" &&
-                                          "inline-block shrink-0 rounded-md border-2 border-orange-500 bg-transparent px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-orange-700 shadow-sm",
-                                      )}
-                                      title={
-                                        statusPassagem === "sem_passagem"
-                                          ? "Passagem de serviço não registada neste dia"
-                                          : statusPassagem === "sem_recebimento"
-                                            ? "Passagem registada — recebimento ainda pendente"
-                                            : undefined
-                                      }
-                                    >
+                                    <span className="whitespace-nowrap tabular-nums">
                                       {formatIsoDatePtBrShort(dia.iso)}
                                     </span>
                                   </span>
