@@ -24,6 +24,8 @@ import { normalizeDriverKey } from "./vistoriaInspectionShared";
 export interface DeparturesPdfSignatures {
   /** Nome do assinante (Divisão de Transporte). */
   assinanteDivisao: string | null;
+  /** Rubrica PNG opcional do assinante (data URL); senão usa a do Thiago se aplicável. */
+  assinanteRubricaDataUrl?: string | null;
 }
 
 /**
@@ -75,8 +77,10 @@ function rubricaColunaPdf(r: DepartureRecord): string {
 /** Margem extra de cada lado da linha relativamente à largura máxima do nome (mm). */
 const SIGNATURE_LINE_PAD_MM = 2.8;
 
-/** Espaço entre o fim da tabela e o topo do bloco de assinatura (mm). */
-const PDF_SIGNATURE_AFTER_TABLE_GAP_MM = 12;
+/** Espaço entre o fim do conteúdo e o topo do bloco de assinatura central (mm). */
+const PDF_SIGNATURE_AFTER_TABLE_GAP_MM = 20;
+/** Espaço extra após o bloco de passagem/tabelas antes da assinatura central (mm). */
+const PDF_SIGNATURE_AFTER_PASSAGEM_GAP_MM = 14;
 /** Altura do bloco título + data no topo de cada folha (mm). */
 const PAGE_HEADER_BLOCK_MM = 16;
 const PDF_SIGNATURE_PLACEHOLDER_HEIGHT_MM = 8;
@@ -657,11 +661,14 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
     return rubricaEmbedBySource.get(trimmed) ?? trimmed;
   };
 
-  const { assinanteDivisao } = params.signatures;
+  const { assinanteDivisao, assinanteRubricaDataUrl: assinanteRubricaOverride } = params.signatures;
   const hasAny = Boolean(assinanteDivisao);
   const assinanteDisplay = assinanteDivisao ? resolveDeparturesAssinanteDisplay(assinanteDivisao) : null;
   let rubricaAssinanteDataUrl: string | null = null;
-  if (assinanteDisplay?.rubricaThiagoPng) {
+  const overrideRubrica = (assinanteRubricaOverride ?? "").trim();
+  if (overrideRubrica && isRubricaImageDataUrl(overrideRubrica)) {
+    rubricaAssinanteDataUrl = await prepareRubricaDataUrlForPdf(overrideRubrica);
+  } else if (assinanteDisplay?.rubricaThiagoPng) {
     const thiagoRaw = await fetchRubricaThiagoAsDataUrl();
     rubricaAssinanteDataUrl = thiagoRaw ? await prepareRubricaDataUrlForPdf(thiagoRaw) : null;
   }
@@ -890,7 +897,7 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
       rubricasRecebem,
       resolveRubricaEmbed,
     );
-    lastPageSigTopY = y + 4;
+    lastPageSigTopY = y + PDF_SIGNATURE_AFTER_PASSAGEM_GAP_MM;
   }
 
   stampSignaturesNearContent(
