@@ -158,10 +158,10 @@ export function isPassagemServicoDiaCompleta(
 }
 
 /**
- * Bloqueia edição/registos do dia atual enquanto a passagem do plantão anterior
- * (dia De = ontem) não estiver completa.
- * A passagem de serviço em si permanece sempre permitida (modal próprio).
- * O recebimento também fica bloqueado enquanto a passagem não estiver completa.
+ * Indica se a edição de saídas do dia atual deve ser bloqueada enquanto a
+ * passagem do plantão anterior (dia De = ontem) não estiver completa.
+ * Não se aplica a vistoria, ocorrências, login nem à passagem de serviço
+ * (sempre permitida). O recebimento continua bloqueado no modal próprio.
  */
 export function resolveBloqueioRegistroPorPassagemPendente(
   bundle: DetalheServicoBundle | null | undefined,

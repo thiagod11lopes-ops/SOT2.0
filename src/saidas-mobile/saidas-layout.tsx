@@ -29,10 +29,7 @@ import { cn } from "../lib/utils";
 import { useDetalheServico } from "../context/detalhe-servico-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { listMotoristasComServicoOuRotinaNoDia } from "../lib/detalheServicoDayMarkers";
-import {
-  alertIfRegistroBloqueadoPorPassagemPendente,
-  resolveBloqueioRegistroPorPassagemPendente,
-} from "../lib/passagemServico";
+import { resolveBloqueioRegistroPorPassagemPendente } from "../lib/passagemServico";
 import { getVistoriaCloudState, subscribeVistoriaCloudStateChange } from "../lib/vistoriaCloudState";
 import { normalizeDriverKey, nomesMotoristaVistoriaEquivalentes, resolveViaturasParaMotoristaEscala } from "../lib/vistoriaInspectionShared";
 import {
@@ -300,17 +297,18 @@ export function SaidasLayout() {
     setCadastroErro("");
     setCadastroInfo("");
     setCadastroLoginHint("");
-    const bloqueio = resolveBloqueioRegistroPorPassagemPendente(
-      detalheServicoBundle,
-      unlinkedOccurrenceItems,
-      motorista,
-    );
-    if (bloqueio.blocked) {
-      window.alert(bloqueio.message);
-      if (fromIniciarSaida) {
+    // Edição de saídas é bloqueada à parte (cartões); login/vistoria/ocorrências ficam livres.
+    if (fromIniciarSaida) {
+      const bloqueio = resolveBloqueioRegistroPorPassagemPendente(
+        detalheServicoBundle,
+        unlinkedOccurrenceItems,
+        motorista,
+      );
+      if (bloqueio.blocked) {
+        window.alert(bloqueio.message);
         window.dispatchEvent(new Event("sot-mobile-motorista-login-cancelled"));
+        return;
       }
-      return;
     }
     if (!fromIniciarSaida) {
       window.alert(`Login efetuado como ${motorista}. O acesso ficou guardado neste aparelho.`);
@@ -494,16 +492,7 @@ export function SaidasLayout() {
     });
   }
 
-  function guardRegistroPassagemPendente(motorista?: string | null): boolean {
-    return alertIfRegistroBloqueadoPorPassagemPendente(
-      detalheServicoBundle,
-      unlinkedOccurrenceItems,
-      (motorista ?? motoristaLogadoMobile ?? loadActiveMobileMotorista() ?? "").trim(),
-    );
-  }
-
   function openVistoriaWithFirebaseProgress() {
-    if (guardRegistroPassagemPendente()) return;
     void runWithTrackedProgress(
       async (progress) => {
         progress.setProgress(5);
@@ -918,13 +907,9 @@ export function SaidasLayout() {
           onLogout={handleLogoutMotoristaMobile}
           onDetalheServico={() => setDetalheServicoOpen(true)}
           onVistoria={openVistoriaWithFirebaseProgress}
-          onOcorrencias={() => {
-            if (guardRegistroPassagemPendente()) return;
-            setOcorrenciasModalOpen(true);
-          }}
+          onOcorrencias={() => setOcorrenciasModalOpen(true)}
           onPassagemServico={() => setPassagemServicoOpen(true)}
           onVistoriaAdministrativa={() => {
-            if (guardRegistroPassagemPendente()) return;
             setVistoriaAdminStep("motorista");
             setVistoriaAdminMotoristaId("");
             setVistoriaAdminSenha("");
