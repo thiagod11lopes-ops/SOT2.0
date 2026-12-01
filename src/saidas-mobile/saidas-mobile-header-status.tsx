@@ -27,7 +27,7 @@ export function SaidasMobileHeaderStatus({ motoristaLogado, onLogout }: Props) {
           </button>
         </>
       ) : (
-        <span className="saidas-mobile-header-session-empty">Não logado</span>
+        <span className="saidas-mobile-header-session-empty">Login obrigatório</span>
       )}
     </div>
   );

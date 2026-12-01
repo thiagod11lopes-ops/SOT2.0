@@ -48,6 +48,12 @@ type UnlinkedOccurrencesContextValue = {
       motorista?: string;
     },
   ) => void;
+  /** Acrescenta/atualiza a rubrica de recebimento de um motorista numa passagem existente. */
+  addRecebimentoRubricaAPassagem: (args: {
+    passagemId: string;
+    motorista: string;
+    rubrica: string;
+  }) => void;
   entriesForPdf: (dataSaida: string, tipo: DepartureType) => PdfOccurrenceEntry[];
 };
 
@@ -234,6 +240,39 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
     [bumpLocalMutation, useCloud],
   );
 
+  const addRecebimentoRubricaAPassagem = useCallback(
+    (args: { passagemId: string; motorista: string; rubrica: string }) => {
+      const passagemId = args.passagemId.trim();
+      const motorista = args.motorista.trim();
+      const rubrica = args.rubrica.trim();
+      if (!passagemId || !motorista || !rubrica) return;
+      bumpLocalMutation();
+      setDoc((prev) => {
+        const nextItems = prev.items.map((item) => {
+          if (item.id !== passagemId) return item;
+          const restantes = (item.rubricasRecebimento ?? []).filter(
+            (r) => r.motorista.trim().toLowerCase() !== motorista.toLowerCase(),
+          );
+          return {
+            ...item,
+            rubricasRecebimento: [
+              ...restantes,
+              { motorista, rubrica, createdAt: Date.now() },
+            ],
+          };
+        });
+        const nextDoc = { items: nextItems };
+        if (useCloud) {
+          void setSotStateDocWithRetry(SOT_STATE_DOC.ocorrenciasDesvinculadas, nextDoc).catch((e) => {
+            console.error("[SOT] Erro ao gravar rubrica de recebimento na nuvem:", e);
+          });
+        }
+        return nextDoc;
+      });
+    },
+    [bumpLocalMutation, useCloud],
+  );
+
   const entriesForPdf = useCallback(
     (dataSaida: string, tipo: DepartureType): PdfOccurrenceEntry[] => {
       const d = normalizeLegacyDateToPtBr(dataSaida.trim());
@@ -255,9 +294,17 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       initialLoadComplete,
       addUnlinkedOccurrence,
       replaceUnlinkedOccurrences,
+      addRecebimentoRubricaAPassagem,
       entriesForPdf,
     }),
-    [doc.items, initialLoadComplete, addUnlinkedOccurrence, replaceUnlinkedOccurrences, entriesForPdf],
+    [
+      doc.items,
+      initialLoadComplete,
+      addUnlinkedOccurrence,
+      replaceUnlinkedOccurrences,
+      addRecebimentoRubricaAPassagem,
+      entriesForPdf,
+    ],
   );
 
   return (

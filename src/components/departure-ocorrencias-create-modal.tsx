@@ -9,6 +9,8 @@ import { MergedDeparturePickRecordModal } from "./merged-departure-pick-record-m
 import { OccurrenceRubricaCapturePanel } from "./occurrence-rubrica-capture-panel";
 import { Button } from "./ui/button";
 import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
+import { alertIfRegistroBloqueadoPorPassagemPendente } from "../lib/passagemServico";
+import { useDetalheServico } from "../context/detalhe-servico-context";
 import { cn } from "../lib/utils";
 
 type Step = "tipo" | "form" | "rubrica";
@@ -38,7 +40,8 @@ export function DepartureOcorrenciasCreateModal({
   const textId = useId();
   const placaId = useId();
   const { departures, updateDeparture } = useDepartures();
-  const { addUnlinkedOccurrence } = useUnlinkedOccurrences();
+  const { items: unlinkedItems, addUnlinkedOccurrence } = useUnlinkedOccurrences();
+  const { bundle: detalheServicoBundle } = useDetalheServico();
 
   const [step, setStep] = useState<Step>("tipo");
   const [tipo, setTipo] = useState<DepartureType | null>(null);
@@ -85,15 +88,25 @@ export function DepartureOcorrenciasCreateModal({
     const data = dataSaida.trim();
     if (!tipo || !textoFinal) return;
 
+    const motoristaNome =
+      (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim();
+    if (
+      alertIfRegistroBloqueadoPorPassagemPendente(
+        detalheServicoBundle,
+        unlinkedItems,
+        motoristaNome,
+      )
+    ) {
+      return;
+    }
+
     if (placa === NAO_VINCULAR_PLACA_VALUE) {
-      const motorista =
-        (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim() || undefined;
       addUnlinkedOccurrence({
         dataSaida: data,
         tipo,
         texto: textoFinal,
         rubrica: rubricaDataUrl,
-        motorista,
+        motorista: motoristaNome || undefined,
       });
       fechar();
       return;

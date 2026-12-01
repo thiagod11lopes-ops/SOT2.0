@@ -1,20 +1,37 @@
+import { normalizeAccessEmail, isPlausibleEmail } from "./sotDesktopAccess";
 import { normalizeDriverKey } from "./vistoriaInspectionShared";
 
+/** Ligação local motorista ↔ e-mail (a senha fica no Firebase Auth). */
 export type MobileMotoristaCredential = {
   motorista: string;
-  senha: string;
+  email: string;
   updatedAt: number;
 };
 
-const STORAGE_KEY = "sot_mobile_motorista_credentials_v1";
+const STORAGE_KEY = "sot_mobile_motorista_credentials_v2";
+const LEGACY_STORAGE_KEY = "sot_mobile_motorista_credentials_v1";
 const ACTIVE_MOTORISTA_KEY = "sot_mobile_logged_motorista_v1";
 
 function normalizeNameKey(value: string): string {
   return normalizeDriverKey(value);
 }
 
+function migrateLegacyCredentialsIfNeeded(): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    if (localStorage.getItem(STORAGE_KEY)) return;
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!legacyRaw) return;
+    // Formato antigo: só nome+senha local — sem e-mail. Descarta e força novo registo.
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function loadMobileMotoristaCredentials(): MobileMotoristaCredential[] {
   if (typeof localStorage === "undefined") return [];
+  migrateLegacyCredentialsIfNeeded();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
@@ -23,10 +40,10 @@ export function loadMobileMotoristaCredentials(): MobileMotoristaCredential[] {
     return parsed
       .map((row) => ({
         motorista: String(row.motorista ?? "").trim(),
-        senha: String(row.senha ?? "").trim(),
+        email: normalizeAccessEmail(String(row.email ?? "")),
         updatedAt: Number(row.updatedAt ?? 0) || 0,
       }))
-      .filter((x) => x.motorista.length > 0 && x.senha.length > 0)
+      .filter((x) => x.motorista.length > 0 && isPlausibleEmail(x.email))
       .sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
     return [];
@@ -44,17 +61,17 @@ export function saveMobileMotoristaCredentials(list: MobileMotoristaCredential[]
 
 export function upsertMobileMotoristaCredential(args: {
   motorista: string;
-  senha: string;
+  email: string;
   now?: number;
 }): MobileMotoristaCredential[] {
   const motorista = args.motorista.trim();
-  const senha = args.senha.trim();
-  if (!motorista || !senha) return loadMobileMotoristaCredentials();
+  const email = normalizeAccessEmail(args.email);
+  if (!motorista || !isPlausibleEmail(email)) return loadMobileMotoristaCredentials();
   const now = args.now ?? Date.now();
   const key = normalizeNameKey(motorista);
   const current = loadMobileMotoristaCredentials();
   const next = current.filter((x) => normalizeNameKey(x.motorista) !== key);
-  next.unshift({ motorista, senha, updatedAt: now });
+  next.unshift({ motorista, email, updatedAt: now });
   saveMobileMotoristaCredentials(next);
   return next;
 }

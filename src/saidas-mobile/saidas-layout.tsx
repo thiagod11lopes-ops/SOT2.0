@@ -13,10 +13,26 @@ import {
   upsertMobileMotoristaCredential,
   type OpenMobileMotoristaLoginDetail,
 } from "../lib/mobileMotoristaCredentials";
+import {
+  createMobileMotoristaAccount,
+  sendMobileMotoristaPasswordReset,
+  signInMobileMotorista,
+} from "../lib/firebase/sotDesktopAccessAuth";
+import { isFirebaseConfigured } from "../lib/firebase/config";
+import {
+  accessAuthErrorMessage,
+  isPlausibleEmail,
+  normalizeAccessEmail,
+} from "../lib/sotDesktopAccess";
 import { VISTORIA_ADMINISTRATIVA_SENHA_PADRAO } from "../lib/vistoriaAdminMobile";
 import { cn } from "../lib/utils";
 import { useDetalheServico } from "../context/detalhe-servico-context";
+import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { listMotoristasComServicoOuRotinaNoDia } from "../lib/detalheServicoDayMarkers";
+import {
+  alertIfRegistroBloqueadoPorPassagemPendente,
+  resolveBloqueioRegistroPorPassagemPendente,
+} from "../lib/passagemServico";
 import { getVistoriaCloudState, subscribeVistoriaCloudStateChange } from "../lib/vistoriaCloudState";
 import { normalizeDriverKey, nomesMotoristaVistoriaEquivalentes, resolveViaturasParaMotoristaEscala } from "../lib/vistoriaInspectionShared";
 import {
@@ -125,6 +141,7 @@ export function SaidasLayout() {
   const navigationActive = useMobileNavigationActive();
   const { departures } = useDepartures();
   const { bundle: detalheServicoBundle } = useDetalheServico();
+  const { items: unlinkedOccurrenceItems } = useUnlinkedOccurrences();
   const { items: catalogItems } = useCatalogItems();
   const { filterDatePtBr } = useSaidasMobileFilterDate();
   const [detalheServicoOpen, setDetalheServicoOpen] = useState(false);
@@ -138,11 +155,17 @@ export function SaidasLayout() {
   const [vistoriaAdminSenha, setVistoriaAdminSenha] = useState("");
   const [cadastroCredModalOpen, setCadastroCredModalOpen] = useState(false);
   const [cadastroMotorista, setCadastroMotorista] = useState("");
+  const [cadastroEmail, setCadastroEmail] = useState("");
   const [cadastroSenha, setCadastroSenha] = useState("");
+  const [cadastroSenhaConfirm, setCadastroSenhaConfirm] = useState("");
   const [cadastroLoginHint, setCadastroLoginHint] = useState("");
+  const [cadastroErro, setCadastroErro] = useState("");
+  const [cadastroInfo, setCadastroInfo] = useState("");
+  const [cadastroBusy, setCadastroBusy] = useState(false);
   const [motoristaLogadoMobile, setMotoristaLogadoMobile] = useState<string | null>(
     () => loadActiveMobileMotorista(),
   );
+  const loginObrigatorio = !motoristaLogadoMobile?.trim();
 
   useEffect(() => {
     const onOpenLogin = (event: Event) => {
@@ -150,10 +173,15 @@ export function SaidasLayout() {
       const sugestao = String(detail?.motorista ?? "").trim();
       const reason = String(detail?.reason ?? "").trim();
       setCadastroMotorista(sugestao);
+      const linked = sugestao ? findMobileMotoristaCredentialByName(sugestao) : null;
+      setCadastroEmail(linked?.email ?? "");
       setCadastroSenha("");
+      setCadastroSenhaConfirm("");
+      setCadastroErro("");
+      setCadastroInfo("");
       setCadastroLoginHint(
         reason === "iniciar-saida"
-          ? "Para iniciar a saída, entre com o seu nome e senha neste celular."
+          ? "Para iniciar a saída, selecione o seu nome e entre com e-mail e senha."
           : "",
       );
       setCadastroCredModalOpen(true);
@@ -162,6 +190,23 @@ export function SaidasLayout() {
     return () =>
       window.removeEventListener(MOBILE_OPEN_MOTORISTA_LOGIN_EVENT, onOpenLogin as EventListener);
   }, []);
+
+  useEffect(() => {
+    if (!loginObrigatorio) return;
+    setCadastroCredModalOpen(true);
+    setCadastroLoginHint((prev) =>
+      prev.includes("iniciar a saída")
+        ? prev
+        : "Login obrigatório. Selecione o seu nome, informe e-mail e senha. O acesso fica guardado neste aparelho até sair.",
+    );
+  }, [loginObrigatorio]);
+
+  useEffect(() => {
+    const nome = cadastroMotorista.trim();
+    if (!nome) return;
+    const linked = findMobileMotoristaCredentialByName(nome);
+    if (linked?.email) setCadastroEmail(linked.email);
+  }, [cadastroMotorista]);
 
   useEffect(() => {
     const nome = motoristaLogadoMobile?.trim();
@@ -230,47 +275,128 @@ export function SaidasLayout() {
   }, [catalogItems.motoristas]);
 
   function closeCadastroCredModal() {
+    if (loginObrigatorio) return;
     setCadastroCredModalOpen(false);
     setCadastroMotorista("");
+    setCadastroEmail("");
     setCadastroSenha("");
+    setCadastroSenhaConfirm("");
+    setCadastroErro("");
+    setCadastroInfo("");
     setCadastroLoginHint("");
     window.dispatchEvent(new Event("sot-mobile-motorista-login-cancelled"));
   }
 
-  function handleSalvarCadastroCred() {
-    const motorista = cadastroMotorista.trim();
-    const senha = cadastroSenha.trim();
-    if (!motorista) {
-      window.alert("Selecione um motorista cadastrado.");
-      return;
-    }
-    if (!senha) {
-      window.alert("Digite a senha do motorista.");
-      return;
-    }
-    const existing = findMobileMotoristaCredentialByName(motorista);
-    if (existing) {
-      if (existing.senha !== senha) {
-        window.alert("Senha incorreta para este motorista.");
-        return;
-      }
-    } else {
-      upsertMobileMotoristaCredential({ motorista, senha });
-    }
+  function concluirLoginMotorista(motorista: string, email: string, fromIniciarSaida: boolean) {
+    upsertMobileMotoristaCredential({ motorista, email });
     setActiveMobileMotorista(motorista);
     setMotoristaLogadoMobile(motorista);
     void ativarAvisoNoCelular(motorista, true);
-    const fromIniciarSaida = cadastroLoginHint.length > 0;
     setCadastroCredModalOpen(false);
     setCadastroMotorista("");
+    setCadastroEmail("");
     setCadastroSenha("");
+    setCadastroSenhaConfirm("");
+    setCadastroErro("");
+    setCadastroInfo("");
     setCadastroLoginHint("");
+    const bloqueio = resolveBloqueioRegistroPorPassagemPendente(
+      detalheServicoBundle,
+      unlinkedOccurrenceItems,
+      motorista,
+    );
+    if (bloqueio.blocked) {
+      window.alert(bloqueio.message);
+      if (fromIniciarSaida) {
+        window.dispatchEvent(new Event("sot-mobile-motorista-login-cancelled"));
+      }
+      return;
+    }
     if (!fromIniciarSaida) {
-      window.alert(
-        existing
-          ? `Login efetuado como ${motorista}.`
-          : `Senha criada e login efetuado como ${motorista}.`,
-      );
+      window.alert(`Login efetuado como ${motorista}. O acesso ficou guardado neste aparelho.`);
+    }
+  }
+
+  async function handleSalvarCadastroCred() {
+    const motorista = cadastroMotorista.trim();
+    const email = normalizeAccessEmail(cadastroEmail);
+    const senha = cadastroSenha.trim();
+    const confirma = cadastroSenhaConfirm.trim();
+    const fromIniciarSaida = cadastroLoginHint.includes("iniciar a saída");
+    const existing = findMobileMotoristaCredentialByName(motorista);
+    const primeiroAcessoNesteAparelho = !existing;
+
+    setCadastroErro("");
+    setCadastroInfo("");
+
+    if (!motorista) {
+      setCadastroErro("Selecione o seu nome na lista de motoristas.");
+      return;
+    }
+    if (!isPlausibleEmail(email)) {
+      setCadastroErro("Informe um e-mail válido.");
+      return;
+    }
+    if (senha.length < 6) {
+      setCadastroErro("A senha precisa ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (primeiroAcessoNesteAparelho && senha !== confirma) {
+      setCadastroErro("A confirmação da senha não confere.");
+      return;
+    }
+    if (!isFirebaseConfigured()) {
+      setCadastroErro("Firebase não está configurado neste aparelho. Não é possível autenticar.");
+      return;
+    }
+
+    setCadastroBusy(true);
+    try {
+      if (primeiroAcessoNesteAparelho) {
+        try {
+          await createMobileMotoristaAccount(email, senha);
+        } catch (createErr) {
+          const code =
+            typeof createErr === "object" && createErr && "code" in createErr
+              ? String((createErr as { code: string }).code)
+              : "";
+          if (code === "auth/email-already-in-use") {
+            await signInMobileMotorista(email, senha);
+          } else {
+            throw createErr;
+          }
+        }
+      } else {
+        await signInMobileMotorista(email, senha);
+      }
+      concluirLoginMotorista(motorista, email, fromIniciarSaida);
+    } catch (error) {
+      setCadastroErro(accessAuthErrorMessage(error));
+    } finally {
+      setCadastroBusy(false);
+    }
+  }
+
+  async function handleRecuperarSenhaMotorista() {
+    const email = normalizeAccessEmail(cadastroEmail);
+    setCadastroErro("");
+    setCadastroInfo("");
+    if (!isPlausibleEmail(email)) {
+      setCadastroErro("Informe o e-mail para receber o link de recuperação.");
+      return;
+    }
+    if (!isFirebaseConfigured()) {
+      setCadastroErro("Firebase não está configurado neste aparelho.");
+      return;
+    }
+    setCadastroBusy(true);
+    try {
+      await sendMobileMotoristaPasswordReset(email);
+      setCadastroInfo("Enviámos um link de recuperação para o e-mail informado. Verifique a caixa de entrada.");
+    } catch (error) {
+      setCadastroErro(accessAuthErrorMessage(error));
+    } finally {
+      setCadastroBusy(false);
     }
   }
 
@@ -368,7 +494,16 @@ export function SaidasLayout() {
     });
   }
 
+  function guardRegistroPassagemPendente(motorista?: string | null): boolean {
+    return alertIfRegistroBloqueadoPorPassagemPendente(
+      detalheServicoBundle,
+      unlinkedOccurrenceItems,
+      (motorista ?? motoristaLogadoMobile ?? loadActiveMobileMotorista() ?? "").trim(),
+    );
+  }
+
   function openVistoriaWithFirebaseProgress() {
+    if (guardRegistroPassagemPendente()) return;
     void runWithTrackedProgress(
       async (progress) => {
         progress.setProgress(5);
@@ -627,11 +762,11 @@ export function SaidasLayout() {
               id="cadastro-motorista-mobile-titulo"
               className="mb-1 text-lg font-semibold text-[hsl(var(--foreground))]"
             >
-              Login do motorista (mobile)
+              Login do motorista
             </h2>
             <p className="mb-4 text-sm text-[hsl(var(--muted-foreground))]">
               {cadastroLoginHint ||
-                "Selecione o seu nome e informe a senha para entrar. Se ainda não houver senha para esse motorista, esta senha será criada e usada neste login."}
+                "Selecione o seu nome e entre com e-mail e senha. No primeiro acesso neste aparelho a conta é criada; depois o login fica guardado até sair."}
             </p>
             <div className="space-y-3">
               <label className="block text-sm font-medium text-[hsl(var(--foreground))]">Motorista</label>
@@ -640,6 +775,7 @@ export function SaidasLayout() {
                 value={cadastroMotorista}
                 onChange={(e) => setCadastroMotorista(e.target.value)}
                 aria-label="Selecionar motorista"
+                disabled={cadastroBusy}
               >
                 <option value="">— Selecionar —</option>
                 {motoristasCatalogoOrdenados.map((nome) => (
@@ -648,19 +784,69 @@ export function SaidasLayout() {
                   </option>
                 ))}
               </select>
+              <label className="block text-sm font-medium text-[hsl(var(--foreground))]">E-mail</label>
+              <input
+                type="email"
+                autoComplete="username"
+                inputMode="email"
+                value={cadastroEmail}
+                onChange={(e) => setCadastroEmail(e.target.value)}
+                className="min-h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-base text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
+                aria-label="E-mail do motorista"
+                disabled={cadastroBusy}
+              />
               <label className="block text-sm font-medium text-[hsl(var(--foreground))]">Senha</label>
               <input
                 type="password"
-                autoComplete="off"
+                autoComplete="current-password"
                 value={cadastroSenha}
                 onChange={(e) => setCadastroSenha(e.target.value)}
                 className="min-h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-base text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
                 aria-label="Senha do motorista mobile"
+                disabled={cadastroBusy}
               />
+              {!findMobileMotoristaCredentialByName(cadastroMotorista.trim()) ? (
+                <>
+                  <label className="block text-sm font-medium text-[hsl(var(--foreground))]">
+                    Confirmar senha
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={cadastroSenhaConfirm}
+                    onChange={(e) => setCadastroSenhaConfirm(e.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-base text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
+                    aria-label="Confirmar senha do motorista mobile"
+                    disabled={cadastroBusy}
+                  />
+                </>
+              ) : null}
+              {cadastroErro ? (
+                <p className="text-sm text-red-600" role="alert">
+                  {cadastroErro}
+                </p>
+              ) : null}
+              {cadastroInfo ? (
+                <p className="text-sm text-emerald-700" role="status">
+                  {cadastroInfo}
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button
                   type="button"
+                  variant="outline"
+                  className="min-h-11 flex-1 rounded-xl"
+                  disabled={cadastroBusy}
+                  onClick={() => {
+                    void handleRecuperarSenhaMotorista();
+                  }}
+                >
+                  Recuperar senha
+                </Button>
+                <Button
+                  type="button"
                   className="min-h-11 flex-1 rounded-xl border border-sky-600/90 bg-sky-500 font-semibold text-white"
+                  disabled={cadastroBusy}
                   onClick={() => {
                     void handlePermitirNotificacoesNoLogin();
                   }}
@@ -669,19 +855,29 @@ export function SaidasLayout() {
                 </Button>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
+                {loginObrigatorio ? null : (
+                  <Button
+                    type="button"
+                    className="min-h-11 flex-1 rounded-xl border border-red-600/90 bg-red-500 font-semibold text-white"
+                    disabled={cadastroBusy}
+                    onClick={closeCadastroCredModal}
+                  >
+                    Cancelar
+                  </Button>
+                )}
                 <Button
                   type="button"
-                  className="min-h-11 flex-1 rounded-xl border border-red-600/90 bg-red-500 font-semibold text-white"
-                  onClick={closeCadastroCredModal}
+                  className="min-h-11 flex-1 rounded-xl border border-emerald-600/90 bg-emerald-500 font-semibold text-white disabled:opacity-60"
+                  disabled={cadastroBusy}
+                  onClick={() => {
+                    void handleSalvarCadastroCred();
+                  }}
                 >
-                  Cancelar
-                </Button>
-                <Button
-                  type="button"
-                  className="min-h-11 flex-1 rounded-xl border border-emerald-600/90 bg-emerald-500 font-semibold text-white"
-                  onClick={handleSalvarCadastroCred}
-                >
-                  Guardar
+                  {cadastroBusy
+                    ? "A entrar…"
+                    : findMobileMotoristaCredentialByName(cadastroMotorista.trim())
+                      ? "Entrar"
+                      : "Criar acesso e entrar"}
                 </Button>
               </div>
             </div>
@@ -722,15 +918,34 @@ export function SaidasLayout() {
           onLogout={handleLogoutMotoristaMobile}
           onDetalheServico={() => setDetalheServicoOpen(true)}
           onVistoria={openVistoriaWithFirebaseProgress}
-          onOcorrencias={() => setOcorrenciasModalOpen(true)}
+          onOcorrencias={() => {
+            if (guardRegistroPassagemPendente()) return;
+            setOcorrenciasModalOpen(true);
+          }}
           onPassagemServico={() => setPassagemServicoOpen(true)}
           onVistoriaAdministrativa={() => {
+            if (guardRegistroPassagemPendente()) return;
             setVistoriaAdminStep("motorista");
             setVistoriaAdminMotoristaId("");
             setVistoriaAdminSenha("");
             setVistoriaAdminModalOpen(true);
           }}
-          onCadastroMotorista={() => setCadastroCredModalOpen(true)}
+          onCadastroMotorista={() => {
+            const atual = motoristaLogadoMobile?.trim() || "";
+            setCadastroMotorista(atual);
+            const linked = atual ? findMobileMotoristaCredentialByName(atual) : null;
+            setCadastroEmail(linked?.email ?? "");
+            setCadastroSenha("");
+            setCadastroSenhaConfirm("");
+            setCadastroErro("");
+            setCadastroInfo("");
+            setCadastroLoginHint(
+              atual
+                ? "Para trocar de motorista, selecione outro nome e autentique com e-mail e senha."
+                : "Selecione o seu nome e autentique com e-mail e senha.",
+            );
+            setCadastroCredModalOpen(true);
+          }}
         />
       )}
 

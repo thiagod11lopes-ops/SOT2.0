@@ -51,8 +51,12 @@ export function SaidasMobileHeader({
               type="button"
               onClick={onCadastroMotorista}
               className="saidas-mobile-header-icon-btn"
-              aria-label="Cadastro de motorista para acesso mobile"
-              title="Cadastro de motorista (mobile)"
+              aria-label={
+                motoristaLogado?.trim()
+                  ? "Trocar motorista logado"
+                  : "Login do motorista (e-mail e senha)"
+              }
+              title={motoristaLogado?.trim() ? "Trocar motorista" : "Login do motorista"}
             >
               <UserPlus className="h-4 w-4 text-[hsl(var(--primary))]" aria-hidden />
             </button>

@@ -12,6 +12,7 @@ import {
   peekDeparturesListFilterFromCadastro,
 } from "../lib/departuresListFilterCadastro";
 import {
+  addDaysPtBr,
   formatDateToPtBr,
   getCurrentDatePtBr,
   isCompleteDatePtBr,
@@ -219,11 +220,16 @@ export function DeparturesListPage({
       dates = [filterDepartureDate];
     }
     return dates.map((d) => {
-      // Passagem De→Para fica no PDF do dia «De»; assinaturas = motoristas com «S» nesse mesmo dia.
-      const iso = ptBrToIsoDate(d);
-      const motoristasServicoDoDia =
-        filterTipo === "Ambulância" && iso
-          ? listNomesMotoristasServicoNoDia(detalheServicoBundle, iso)
+      // PDF do dia «De»: saem = «S» em De; entram = «S» em Para (dia seguinte).
+      const isoDe = ptBrToIsoDate(d);
+      const isoPara = isCompleteDatePtBr(d) ? ptBrToIsoDate(addDaysPtBr(d, 1)) : "";
+      const motoristasQueSaem =
+        filterTipo === "Ambulância" && isoDe
+          ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoDe)
+          : undefined;
+      const motoristasQueEntram =
+        filterTipo === "Ambulância" && isoPara
+          ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoPara)
           : undefined;
       return {
         listTitle: title,
@@ -232,7 +238,9 @@ export function DeparturesListPage({
         rows: departuresRowsForDate(d),
         signatures: { assinanteDivisao: nome },
         unlinkedOccurrences: entriesForPdf(d, filterTipo),
-        motoristasServicoDoDia,
+        motoristasQueSaem,
+        motoristasQueEntram,
+        motoristasServicoDoDia: motoristasQueSaem,
       };
     });
   }

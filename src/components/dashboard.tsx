@@ -162,18 +162,25 @@ function isoDateFromDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+type StatusPassagemDiaHome = "ok" | "sem_passagem" | "sem_recebimento";
+
 /**
- * Dias anteriores a hoje sem passagem de serviço registada (dia «De») —
- * a data ao lado de «Viaturas» fica laranja.
+ * Dias anteriores a hoje:
+ * - sem passagem → campo laranja sólido;
+ * - passagem feita mas sem recebimento → só bordas laranjas.
  */
-function faltaPassagemServicoDiaAnterior(
+function statusPassagemServicoDiaAnterior(
   isoDia: string,
   isoHoje: string,
   unlinkedItems: readonly UnlinkedDepartureOccurrence[],
-): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDia) || isoDia >= isoHoje) return false;
+): StatusPassagemDiaHome {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDia) || isoDia >= isoHoje) return "ok";
   const ptBr = isoDateToPtBr(isoDia);
-  return listPassagensServicoDoDia(unlinkedItems, ptBr).length === 0;
+  const passagens = listPassagensServicoDoDia(unlinkedItems, ptBr);
+  if (passagens.length === 0) return "sem_passagem";
+  const ultima = passagens[passagens.length - 1]!;
+  const temRecebimento = (ultima.rubricasRecebimento ?? []).some((r) => (r.rubrica ?? "").trim().length > 0);
+  return temRecebimento ? "ok" : "sem_recebimento";
 }
 
 export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegistro> }) {
@@ -607,7 +614,7 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                   <div className="home-dashboard-fleet-body space-y-3">
                     {pendenciasVistoriaUltimos3Dias.map((dia) => {
                       const isoHoje = isoDateFromDate(new Date());
-                      const passagemEmFalta = faltaPassagemServicoDiaAnterior(
+                      const statusPassagem = statusPassagemServicoDiaAnterior(
                         dia.iso,
                         isoHoje,
                         unlinkedOccurrenceItems,
@@ -627,13 +634,17 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                                     <span
                                       className={cn(
                                         "whitespace-nowrap tabular-nums",
-                                        passagemEmFalta &&
+                                        statusPassagem === "sem_passagem" &&
                                           "inline-block shrink-0 rounded-md border border-orange-600/90 bg-orange-500 px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-white shadow-sm",
+                                        statusPassagem === "sem_recebimento" &&
+                                          "inline-block shrink-0 rounded-md border-2 border-orange-500 bg-transparent px-1.5 py-0.5 text-[0.85em] font-semibold leading-none text-orange-700 shadow-sm",
                                       )}
                                       title={
-                                        passagemEmFalta
+                                        statusPassagem === "sem_passagem"
                                           ? "Passagem de serviço não registada neste dia"
-                                          : undefined
+                                          : statusPassagem === "sem_recebimento"
+                                            ? "Passagem registada — recebimento ainda pendente"
+                                            : undefined
                                       }
                                     >
                                       {formatIsoDatePtBrShort(dia.iso)}

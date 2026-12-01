@@ -32,6 +32,9 @@ import {
   loadActiveMobileMotorista,
   openMobileMotoristaLogin,
 } from "../lib/mobileMotoristaCredentials";
+import { alertIfRegistroBloqueadoPorPassagemPendente } from "../lib/passagemServico";
+import { useDetalheServico } from "../context/detalhe-servico-context";
+import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { TripPermissionsModal } from "./trip-permissions-modal";
 import { NavigationOfferModal } from "./navigation-offer-modal";
 import { NavigationFullScreenModal } from "./navigation-fullscreen-modal";
@@ -99,7 +102,17 @@ export function DepartureCard({
   const row = listRowFromRecord(record);
   const { departures } = useDepartures();
   const { items: catalogItems } = useCatalogItems();
+  const { bundle: detalheServicoBundle } = useDetalheServico();
+  const { items: unlinkedOccurrenceItems } = useUnlinkedOccurrences();
   const [rdvOficinaTick, setRdvOficinaTick] = useState(0);
+
+  function guardPassagemPendente(motorista?: string | null): boolean {
+    return alertIfRegistroBloqueadoPorPassagemPendente(
+      detalheServicoBundle,
+      unlinkedOccurrenceItems,
+      (motorista ?? loadActiveMobileMotorista() ?? "").trim(),
+    );
+  }
   useEffect(() => {
     const on = () => setRdvOficinaTick((t) => t + 1);
     window.addEventListener(RDV_STORAGE_EVENT, on);
@@ -193,11 +206,13 @@ export function DepartureCard({
 
   function applyAmbPatch(partial: DepartureUpdatePatch) {
     if (!editavel || !updateDeparture) return;
+    if (guardPassagemPendente()) return;
     updateDeparture(record.id, partial);
   }
 
   function commitRubrica() {
     if (!updateDeparture) return;
+    if (guardPassagemPendente()) return;
     const drawn = rubricaPadRef.current?.getDataUrl() ?? "";
     if (!drawn.trim()) {
       window.alert("Desenhe a rubrica antes de confirmar.");
@@ -216,19 +231,27 @@ export function DepartureCard({
 
   function handleSalvarOcorrencias(departureId: string, texto: string, rubrica: string) {
     if (!updateDeparture) return;
+    if (guardPassagemPendente()) return;
     updateDeparture(departureId, { ocorrencias: texto, ocorrenciasRubrica: rubrica });
   }
 
   function applyAdminCadastroPatch(partial: DepartureUpdatePatch) {
     if (!editavel || !updateDeparture) return;
+    if (guardPassagemPendente()) return;
     updateDeparture(record.id, partial);
   }
 
   function marcarViaturaNaOficina() {
     if (!kmEditavel) return;
-    onPatchKm({ kmChegada: "", chegada: "", ficouNaOficina: true });
+    if (guardPassagemPendente()) return;
+    patchKmGuarded({ kmChegada: "", chegada: "", ficouNaOficina: true });
     setOficinaConfirmModalOpen(false);
     setRubricaModalOpen(true);
+  }
+
+  function patchKmGuarded(patch: DepartureKmFieldsPatch) {
+    if (guardPassagemPendente()) return;
+    onPatchKm(patch);
   }
 
   async function concluirInicioSaida(placa: string) {
@@ -277,6 +300,7 @@ export function DepartureCard({
       });
       return;
     }
+    if (guardPassagemPendente(motorista)) return;
     const ready = await tripPermissionsReady(motorista);
     if (ready) {
       await concluirInicioSaida(placa);
@@ -293,6 +317,10 @@ export function DepartureCard({
       const motorista = loadActiveMobileMotorista();
       if (!motorista) return;
       setAwaitingLoginToStart(false);
+      if (guardPassagemPendente(motorista)) {
+        setPendingStartPlaca(null);
+        return;
+      }
       void (async () => {
         const ready = await tripPermissionsReady(motorista);
         if (ready) {
@@ -575,8 +603,8 @@ export function DepartureCard({
                 <MobileEditableTextField
                   label="KM saída"
                   value={formatKmThousandsPtBr(record.kmSaida)}
-                  onCommit={(v) => onPatchKm({ kmSaida: v })}
-                  onBeforeOpen={() => handleKmSaidaFieldTapPrefill((km) => onPatchKm({ kmSaida: km }))}
+                  onCommit={(v) => patchKmGuarded({ kmSaida: v })}
+                  onBeforeOpen={() => handleKmSaidaFieldTapPrefill((km) => patchKmGuarded({ kmSaida: km }))}
                   transform={formatKmThousandsPtBr}
                   inputMode="numeric"
                   mono
@@ -597,7 +625,7 @@ export function DepartureCard({
               label="KM chegada"
               value={formatKmThousandsPtBr(record.kmChegada)}
               onCommit={(v) =>
-                onPatchKm({
+                patchKmGuarded({
                   kmChegada: v,
                   ficouNaOficina: v.trim().length > 0 ? false : record.ficouNaOficina,
                 })
@@ -613,7 +641,7 @@ export function DepartureCard({
                   label="Hora da chegada"
                   value={record.chegada}
                   onCommit={(v) =>
-                    onPatchKm({
+                    patchKmGuarded({
                       chegada: v,
                       ficouNaOficina: normalize24hTime(v).trim().length > 0 ? false : record.ficouNaOficina,
                     })
@@ -630,7 +658,10 @@ export function DepartureCard({
                 className="mb-[2px] h-11 min-h-11 w-11 min-w-11 shrink-0 rounded-xl border-[hsl(var(--border))] bg-amber-500/10 p-0 text-amber-700 hover:bg-amber-500/20 disabled:opacity-40 dark:text-amber-400"
                 title="Viatura ficou na oficina (carro quebrado)"
                 aria-label="Marcar viatura como ficou na oficina"
-                onClick={() => setOficinaConfirmModalOpen(true)}
+                onClick={() => {
+                  if (guardPassagemPendente()) return;
+                  setOficinaConfirmModalOpen(true);
+                }}
               >
                 <CarFront className="h-5 w-5" />
               </Button>
@@ -648,7 +679,10 @@ export function DepartureCard({
                       )}
                       aria-label="Ocorrências"
                       title="Ocorrências"
-                      onClick={() => setOcorrenciasModalOpen(true)}
+                      onClick={() => {
+                        if (guardPassagemPendente()) return;
+                        setOcorrenciasModalOpen(true);
+                      }}
                     >
                       <ClipboardList className="h-5 w-5" />
                     </Button>
@@ -664,7 +698,10 @@ export function DepartureCard({
                         className="flex h-11 min-h-11 shrink-0 items-center gap-2 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--muted))]/35 px-3 text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]/55"
                         aria-label="Rubricar"
                         title="Rubricar"
-                        onClick={() => setRubricaModalOpen(true)}
+                        onClick={() => {
+                          if (guardPassagemPendente()) return;
+                          setRubricaModalOpen(true);
+                        }}
                       >
                         <Signature className="h-5 w-5 shrink-0 text-[hsl(var(--primary))]" aria-hidden />
                         <span className="text-sm font-semibold text-[hsl(var(--foreground))]">Rubricar</span>
@@ -729,8 +766,8 @@ export function DepartureCard({
                 <MobileEditableTextField
                   label="KM saída"
                   value={formatKmThousandsPtBr(record.kmSaida)}
-                  onCommit={(v) => onPatchKm({ kmSaida: v })}
-                  onBeforeOpen={() => handleKmSaidaFieldTapPrefill((km) => onPatchKm({ kmSaida: km }))}
+                  onCommit={(v) => patchKmGuarded({ kmSaida: v })}
+                  onBeforeOpen={() => handleKmSaidaFieldTapPrefill((km) => patchKmGuarded({ kmSaida: km }))}
                   transform={formatKmThousandsPtBr}
                   inputMode="numeric"
                   mono
@@ -752,7 +789,7 @@ export function DepartureCard({
               value={formatKmThousandsPtBr(record.kmChegada)}
               onCommit={(v) => {
                 const km = formatKmThousandsPtBr(v);
-                onPatchKm({
+                patchKmGuarded({
                   kmChegada: km,
                   ficouNaOficina: km.trim().length > 0 ? false : record.ficouNaOficina,
                 });
@@ -769,7 +806,7 @@ export function DepartureCard({
                   value={record.chegada}
                   onCommit={(v) => {
                     const chegada = normalize24hTime(v);
-                    onPatchKm({
+                    patchKmGuarded({
                       chegada,
                       ficouNaOficina: chegada.trim().length > 0 ? false : record.ficouNaOficina,
                     });
@@ -785,7 +822,10 @@ export function DepartureCard({
                 className="mb-[2px] h-11 min-h-11 w-11 min-w-11 shrink-0 rounded-xl border-[hsl(var(--border))] bg-amber-500/10 p-0 text-amber-700 hover:bg-amber-500/20 disabled:opacity-40 dark:text-amber-400"
                 title="Viatura ficou na oficina (carro quebrado)"
                 aria-label="Marcar viatura como ficou na oficina"
-                onClick={() => setOficinaConfirmModalOpen(true)}
+                onClick={() => {
+                  if (guardPassagemPendente()) return;
+                  setOficinaConfirmModalOpen(true);
+                }}
               >
                 <CarFront className="h-5 w-5" />
               </Button>
@@ -803,7 +843,10 @@ export function DepartureCard({
                       )}
                       aria-label="Ocorrências"
                       title="Ocorrências"
-                      onClick={() => setOcorrenciasModalOpen(true)}
+                      onClick={() => {
+                        if (guardPassagemPendente()) return;
+                        setOcorrenciasModalOpen(true);
+                      }}
                     >
                       <ClipboardList className="h-5 w-5" />
                     </Button>
@@ -819,7 +862,10 @@ export function DepartureCard({
                         className="flex h-11 min-h-11 shrink-0 items-center gap-2 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--muted))]/35 px-3 text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]/55"
                         aria-label="Rubricar"
                         title="Rubricar"
-                        onClick={() => setRubricaModalOpen(true)}
+                        onClick={() => {
+                          if (guardPassagemPendente()) return;
+                          setRubricaModalOpen(true);
+                        }}
                       >
                         <Signature className="h-5 w-5 shrink-0 text-[hsl(var(--primary))]" aria-hidden />
                         <span className="text-sm font-semibold text-[hsl(var(--foreground))]">Rubricar</span>

@@ -100,7 +100,7 @@ const SETTINGS_SECTIONS = [
   { id: "settings-saidas", label: "Saídas" },
   { id: "settings-email-pdf", label: "E-mail do relatório PDF" },
   { id: "settings-alarmes", label: "Alarmes" },
-  { id: "settings-mobile-motoristas", label: "Mobile — motoristas" },
+  { id: "settings-mobile-motoristas", label: "Mobile — e-mail motoristas" },
   {
     id: "settings-rastreamento-gps",
     label: "Mobile — rastreamento (GPS)",
@@ -355,7 +355,7 @@ export function SettingsPage() {
     () => loadMobileMotoristaCredentials(),
   );
   const [mobileCredMotorista, setMobileCredMotorista] = useState("");
-  const [mobileCredSenha, setMobileCredSenha] = useState("");
+  const [mobileCredEmail, setMobileCredEmail] = useState("");
   const [rastreamentoMotoristas, setRastreamentoMotoristas] = useState<RastreamentoMotoristasPayload>(() =>
     loadRastreamentoMotoristasFromLocalStorage(),
   );
@@ -800,19 +800,21 @@ export function SettingsPage() {
 
   function handleSaveMobileMotoristaCred() {
     const motorista = mobileCredMotorista.trim();
-    const senha = mobileCredSenha.trim();
+    const email = mobileCredEmail.trim();
     if (!motorista) {
       window.alert("Selecione um motorista cadastrado.");
       return;
     }
-    if (!senha) {
-      window.alert("Digite a senha do motorista.");
+    if (!email.includes("@")) {
+      window.alert("Informe um e-mail válido para o motorista.");
       return;
     }
-    const next = upsertMobileMotoristaCredential({ motorista, senha });
+    const next = upsertMobileMotoristaCredential({ motorista, email });
     setMobileMotoristaCreds(next);
-    setMobileCredSenha("");
-    window.alert("Credencial mobile guardada.");
+    setMobileCredEmail("");
+    window.alert(
+      "Ligação motorista ↔ e-mail guardada neste browser. A senha é definida/recuperada no login mobile (Firebase).",
+    );
   }
 
   function handleRemoveMobileMotoristaCred(motorista: string) {
@@ -1531,10 +1533,11 @@ export function SettingsPage() {
                   id="settings-heading-mobile-motoristas"
                   className="text-base font-semibold text-[hsl(var(--foreground))]"
                 >
-                  Mobile — cadastro de motoristas e senha
+                  Mobile — motoristas (e-mail)
                 </h3>
                 <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                  Credenciais usadas pelo fluxo mobile. O motorista deve existir no catálogo.
+                  Liga o nome do catálogo ao e-mail usado no login mobile (Firebase Auth). A senha é criada ou
+                  recuperada no próprio celular.
                 </p>
                 <div className="grid gap-2 sm:max-w-xl">
                   <label className="text-sm font-medium text-[hsl(var(--foreground))]" htmlFor="mobile-motorista">
@@ -1553,25 +1556,26 @@ export function SettingsPage() {
                       </option>
                     ))}
                   </select>
-                  <label className="text-sm font-medium text-[hsl(var(--foreground))]" htmlFor="mobile-senha">
-                    Senha
+                  <label className="text-sm font-medium text-[hsl(var(--foreground))]" htmlFor="mobile-email">
+                    E-mail
                   </label>
                   <input
-                    id="mobile-senha"
-                    type="password"
-                    value={mobileCredSenha}
-                    onChange={(e) => setMobileCredSenha(e.target.value)}
+                    id="mobile-email"
+                    type="email"
+                    value={mobileCredEmail}
+                    onChange={(e) => setMobileCredEmail(e.target.value)}
                     className="h-10 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm text-[hsl(var(--foreground))]"
+                    placeholder="nome@exemplo.com"
                   />
                   <div className="pt-1">
                     <Button type="button" className="w-fit" onClick={handleSaveMobileMotoristaCred}>
-                      Guardar credencial
+                      Guardar ligação
                     </Button>
                   </div>
                 </div>
                 <div className="space-y-2 pt-2">
                   {mobileMotoristaCreds.length === 0 ? (
-                    <p className="text-xs text-[hsl(var(--muted-foreground))]">Nenhuma credencial cadastrada.</p>
+                    <p className="text-xs text-[hsl(var(--muted-foreground))]">Nenhuma ligação motorista ↔ e-mail.</p>
                   ) : (
                     mobileMotoristaCreds.map((row) => (
                       <div
@@ -1580,6 +1584,7 @@ export function SettingsPage() {
                       >
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-[hsl(var(--foreground))]">{row.motorista}</p>
+                          <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">{row.email}</p>
                           <p className="text-xs text-[hsl(var(--muted-foreground))]">
                             Atualizado em {new Date(row.updatedAt || Date.now()).toLocaleString("pt-BR")}
                           </p>

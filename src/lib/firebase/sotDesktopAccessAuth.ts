@@ -18,7 +18,7 @@ function accessAuth() {
   return getAuth(app);
 }
 
-/** Conta de e-mail separada do login anônimo usado pelos dados e pelo celular. */
+/** Conta de e-mail separada do login anônimo usado pelos dados do app. */
 export async function createDesktopAccessAccount(email: string, senha: string): Promise<void> {
   await createUserWithEmailAndPassword(accessAuth(), email, senha);
 }
@@ -30,3 +30,8 @@ export async function signInDesktopAccess(email: string, senha: string): Promise
 export async function sendDesktopAccessReset(email: string): Promise<void> {
   await sendPasswordResetEmail(accessAuth(), email);
 }
+
+/** Mesmo pool Auth (e-mail/senha) para login dos motoristas no mobile. */
+export const createMobileMotoristaAccount = createDesktopAccessAccount;
+export const signInMobileMotorista = signInDesktopAccess;
+export const sendMobileMotoristaPasswordReset = sendDesktopAccessReset;

@@ -1,5 +1,12 @@
 import type { DepartureType } from "./departure";
 
+/** Rubrica de um motorista que confirma o recebimento da passagem. */
+export type PassagemRecebimentoRubrica = {
+  motorista: string;
+  rubrica: string;
+  createdAt: number;
+};
+
 export type UnlinkedDepartureOccurrence = {
   id: string;
   dataSaida: string;
@@ -9,6 +16,8 @@ export type UnlinkedDepartureOccurrence = {
   createdAt: number;
   /** Motorista logado no mobile ao registrar (quando disponível). */
   motorista?: string;
+  /** Confirmações de recebimento (motoristas que entram). */
+  rubricasRecebimento?: PassagemRecebimentoRubrica[];
 };
 
 export type UnlinkedOccurrencesDoc = {
