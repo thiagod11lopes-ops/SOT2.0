@@ -214,10 +214,24 @@ export function isPassagemServicoDiaCompleta(
 }
 
 /**
- * Indica se a edição de saídas do dia atual deve ser bloqueada enquanto a
- * passagem do plantão anterior (dia De = ontem) não estiver completa.
- * Não se aplica a vistoria, ocorrências, login nem à passagem de serviço
- * (sempre permitida). O recebimento continua bloqueado no modal próprio.
+ * Bloqueio de edição de saídas de ambulância por passagem pendente
+ * só a partir desta data (inclusive). Até 01/12/2026 a edição fica livre.
+ * Saídas administrativas nunca entram neste bloqueio (o caller deve filtrar o tipo).
+ */
+export const BLOQUEIO_EDICAO_SAIDAS_POR_PASSAGEM_DESDE_ISO = "2026-12-02";
+
+/** True quando a data do dia «Para» (dia das saídas) já está no regime de bloqueio. */
+export function isBloqueioEdicaoSaidasPorPassagemAtivo(dataParaPtBr: string): boolean {
+  const iso = ptBrToIsoDate(normalizeLegacyDateToPtBr(dataParaPtBr.trim()));
+  if (!iso) return false;
+  return iso >= BLOQUEIO_EDICAO_SAIDAS_POR_PASSAGEM_DESDE_ISO;
+}
+
+/**
+ * Indica se a edição de saídas de ambulância do dia atual deve ser bloqueada
+ * enquanto a passagem do plantão anterior (dia De = ontem) não estiver completa.
+ * Só a partir de 02/12/2026. Não se aplica a administrativas, vistoria,
+ * ocorrências, login nem à passagem de serviço (sempre permitida).
  */
 export function resolveBloqueioRegistroPorPassagemPendente(
   bundle: DetalheServicoBundle | null | undefined,
@@ -232,6 +246,7 @@ export function resolveBloqueioRegistroPorPassagemPendente(
   };
   const para = dataParaPtBr.trim();
   if (!para) return livre;
+  if (!isBloqueioEdicaoSaidasPorPassagemAtivo(para)) return livre;
 
   const de = addDaysPtBr(para, -1);
   if (isPassagemServicoDiaCompleta(bundle, unlinkedItems, de)) return livre;

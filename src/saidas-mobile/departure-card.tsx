@@ -110,6 +110,8 @@ export function DepartureCard({
   const [rdvOficinaTick, setRdvOficinaTick] = useState(0);
 
   function guardPassagemPendente(motorista?: string | null): boolean {
+    // Bloqueio só para ambulância (≥ 02/12/2026); administrativas ficam livres.
+    if (record.tipo !== "Ambulância") return false;
     return alertIfRegistroBloqueadoPorPassagemPendente(
       detalheServicoBundle,
       unlinkedOccurrenceItems,
