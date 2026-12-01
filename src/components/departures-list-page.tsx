@@ -5,7 +5,6 @@ import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context"
 import { useDeparturesReportEmail } from "../context/departures-report-email-context";
 import { useDepartures } from "../context/departures-context";
 import { useDetalheServico } from "../context/detalhe-servico-context";
-import type { DeparturesListPdfParams } from "../lib/generateDeparturesPdf";
 import type { DepartureRecord, DepartureType } from "../types/departure";
 import {
   clearDeparturesListFilterFromCadastro,
@@ -25,7 +24,11 @@ import {
 import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers";
 import { parseHhMm } from "../lib/timeInput";
 import { isPlausibleEmail } from "../lib/departuresReportEmail";
-import { downloadDeparturesListPdfsInSequence } from "../lib/generateDeparturesPdf";
+import {
+  downloadDeparturesListPdfsInSequence,
+  incluirTabelasPassagemMotoristasNoPdf,
+  type DeparturesListPdfParams,
+} from "../lib/generateDeparturesPdf";
 import { resolveDeparturesAssinanteDisplay } from "../lib/departuresAssinanteDisplay";
 import { rubricaThiagoPublicUrl } from "../lib/rubricaAssinanteThiago";
 import { openGmailComposeWithDeparturesPdfList } from "../lib/sendDeparturesListPdfEmail";
@@ -221,14 +224,17 @@ export function DeparturesListPage({
     }
     return dates.map((d) => {
       // PDF do dia «De»: saem = «S» em De; entram = «S» em Para (dia seguinte).
+      // Tabelas Passam/Recebem só a partir de 01/12/2026.
+      const incluirPassagemMotoristas =
+        filterTipo === "Ambulância" && incluirTabelasPassagemMotoristasNoPdf(d);
       const isoDe = ptBrToIsoDate(d);
       const isoPara = isCompleteDatePtBr(d) ? ptBrToIsoDate(addDaysPtBr(d, 1)) : "";
       const motoristasQueSaem =
-        filterTipo === "Ambulância" && isoDe
+        incluirPassagemMotoristas && isoDe
           ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoDe)
           : undefined;
       const motoristasQueEntram =
-        filterTipo === "Ambulância" && isoPara
+        incluirPassagemMotoristas && isoPara
           ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoPara)
           : undefined;
       return {

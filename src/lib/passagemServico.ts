@@ -302,24 +302,31 @@ export function buildResumoPassagensUltimosDias(
     const passagens = listPassagensServicoDoDia(unlinkedItems, ptDe);
     const { keys: passouKeys, legadoSemNome } = keysMotoristasQuePassaram(passagens);
     const recebeuKeys = keysMotoristasQueReceberam(passagens);
-    const passouDe = (key: string) =>
-      passouKeys.has(key) || (legadoSemNome && passagens.length > 0 && passouKeys.size === 0);
+    /**
+     * «P» só para quem sai neste período (dia De), e só se o motorista estiver
+     * identificado na passagem. Legado sem nome não marca todos os «P».
+     * Quem entra (dia Para) nunca recebe «P» aqui — só passa no período seguinte.
+     */
     const saem: PassagemChecklistPessoa[] = saemNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
       return {
         motorista,
-        passou: passouDe(key),
-        recebeu: recebeuKeys.has(key),
+        passou: passouKeys.has(key),
+        recebeu: false,
       };
     });
-    // Recebimento só conta se a passagem do plantão estiver completa (ou legado sem nomes).
+    // Plantão De completo: todos identificados passaram, ou passagem legada sem nome.
     const passagemCompleta =
-      saem.length === 0 ? passagens.length > 0 : saem.every((p) => p.passou);
+      saem.length === 0
+        ? passagens.length > 0
+        : legadoSemNome && passouKeys.size === 0
+          ? passagens.length > 0
+          : saem.every((p) => p.passou);
     const entram: PassagemChecklistPessoa[] = entramNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
       return {
         motorista,
-        passou: passouDe(key),
+        passou: false,
         recebeu: passagemCompleta && recebeuKeys.has(key),
       };
     });

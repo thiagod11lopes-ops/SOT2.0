@@ -18,10 +18,24 @@ import {
   isPassagemServicoTexto,
   passagemServicoCorpoTexto,
 } from "./passagemServico";
+import { normalizeLegacyDateToPtBr, ptBrToIsoDate } from "./dateFormat";
 
 export interface DeparturesPdfSignatures {
   /** Nome do assinante (Divisão de Transporte). */
   assinanteDivisao: string | null;
+}
+
+/**
+ * Tabelas Passam/Recebem + textos/rubricas de passagem de serviço no PDF Ambulância
+ * só a partir desta data (inclusive). Até 30/11/2026 não aparecem.
+ */
+export const PASSAGEM_MOTORISTAS_PDF_DESDE_ISO = "2026-12-01";
+
+/** True só quando a data do PDF (dia «De») é ≥ 01/12/2026. Datas inválidas = não incluir. */
+export function incluirTabelasPassagemMotoristasNoPdf(filterDatePtBr: string): boolean {
+  const iso = ptBrToIsoDate(normalizeLegacyDateToPtBr(filterDatePtBr.trim()));
+  if (!iso) return false;
+  return iso >= PASSAGEM_MOTORISTAS_PDF_DESDE_ISO;
 }
 
 type JsPDFWithAutoTable = jsPDF & { lastAutoTable?: { finalY: number } };
@@ -621,21 +635,26 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
       ? estimateSignatureBlockHeightMm(doc, signGroupW, assinanteDisplay.lines, rubricaAssinanteDataUrl)
       : PDF_SIGNATURE_PLACEHOLDER_HEIGHT_MM;
 
+  const mostrarPassagemMotoristasPdf =
+    params.tipo === "Ambulância" && incluirTabelasPassagemMotoristasNoPdf(params.filterDate);
   const allUnlinkedForSplit = (params.unlinkedOccurrences ?? []).filter((e) => e.texto.trim().length > 0);
-  const passagemEntries =
-    params.tipo === "Ambulância"
-      ? allUnlinkedForSplit.filter((e) => isPassagemServicoTexto(e.texto))
-      : [];
+  const passagemEntries = mostrarPassagemMotoristasPdf
+    ? allUnlinkedForSplit.filter((e) => isPassagemServicoTexto(e.texto))
+    : [];
+  /** Passagem nunca entra como ocorrência avulsa; só no bloco próprio (≥ 01/12/2026). */
   const unlinkedOccEntries = allUnlinkedForSplit.filter((e) => !isPassagemServicoTexto(e.texto));
-  const motoristasQueSaem = params.motoristasQueSaem ?? params.motoristasServicoDoDia ?? [];
-  const motoristasQueEntram = params.motoristasQueEntram ?? [];
-  const passagemTabelasH = estimatePassagemMotoristasTabelasHeightMm(motoristasQueSaem, motoristasQueEntram);
-  const passagemReserveMm =
-    params.tipo === "Ambulância"
-      ? estimatePassagemServicoSectionHeightMm(doc, passagemEntries, TABLE_TOTAL_WIDTH_MM) +
-        passagemTabelasH +
-        6
-      : 0;
+  const motoristasQueSaem = mostrarPassagemMotoristasPdf
+    ? (params.motoristasQueSaem ?? params.motoristasServicoDoDia ?? [])
+    : [];
+  const motoristasQueEntram = mostrarPassagemMotoristasPdf ? (params.motoristasQueEntram ?? []) : [];
+  const passagemTabelasH = mostrarPassagemMotoristasPdf
+    ? estimatePassagemMotoristasTabelasHeightMm(motoristasQueSaem, motoristasQueEntram)
+    : 0;
+  const passagemReserveMm = mostrarPassagemMotoristasPdf
+    ? estimatePassagemServicoSectionHeightMm(doc, passagemEntries, TABLE_TOTAL_WIDTH_MM) +
+      passagemTabelasH +
+      6
+    : 0;
 
   /** Reserva inferior na folha atual da tabela (reduzida nas continuações via didDrawPage). */
   const tablePageBottomReserveMm =
@@ -773,13 +792,13 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
         params.listTitle,
         dateLabel,
         resolveRubricaEmbed,
-        sigReserveMm + (params.tipo === "Ambulância" ? passagemReserveMm : 0),
+        sigReserveMm + (mostrarPassagemMotoristasPdf ? passagemReserveMm : 0),
       );
     }
     lastPageSigTopY = y + 4;
   }
 
-  if (params.tipo === "Ambulância") {
+  if (mostrarPassagemMotoristasPdf) {
     doc.setPage(doc.getNumberOfPages());
     let y =
       unlinkedOccEntries.length > 0

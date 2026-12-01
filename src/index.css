@@ -560,12 +560,12 @@ body {
 }
 
 .home-dashboard-departures-panel :is(th, td) {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.22;
 }
 
 .home-dashboard-font-controlled .home-dashboard-departures-panel :is(th, td) {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.22;
 }
 

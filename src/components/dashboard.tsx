@@ -192,21 +192,12 @@ function PassagemChecklistNomes({
       {pessoas.map((p) => {
         const tip = [
           p.motorista,
-          p.passou ? "Passagem: sim" : "Passagem: não",
           p.recebeu ? "Recebimento: sim" : "Recebimento: não",
+          p.passou ? "Passagem: sim" : "Passagem: não",
         ].join(" · ");
         return (
           <li key={p.motorista} className="home-passagem-checklist-item" title={tip}>
             <span className="home-passagem-checks">
-              <span
-                className={cn("home-passagem-check home-passagem-check--passagem", p.passou && "is-done")}
-                aria-label={`${p.motorista}: passagem ${p.passou ? "confirmada" : "pendente"}`}
-                title="P — Passagem"
-              >
-                <span className="home-passagem-check-letter" aria-hidden>
-                  P
-                </span>
-              </span>
               <span
                 className={cn("home-passagem-check home-passagem-check--recebimento", p.recebeu && "is-done")}
                 aria-label={`${p.motorista}: recebimento ${p.recebeu ? "confirmado" : "pendente"}`}
@@ -214,6 +205,15 @@ function PassagemChecklistNomes({
               >
                 <span className="home-passagem-check-letter" aria-hidden>
                   R
+                </span>
+              </span>
+              <span
+                className={cn("home-passagem-check home-passagem-check--passagem", p.passou && "is-done")}
+                aria-label={`${p.motorista}: passagem ${p.passou ? "confirmada" : "pendente"}`}
+                title="P — Passagem"
+              >
+                <span className="home-passagem-check-letter" aria-hidden>
+                  P
                 </span>
               </span>
             </span>
