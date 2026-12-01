@@ -6,10 +6,14 @@ import {
   getCurrentDatePtBr,
   isCompleteDatePtBr,
   normalizeDatePtBrWithCaret,
+  ptBrToIsoDate,
 } from "../lib/dateFormat";
+import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers";
 import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 import {
+  isPassagemServicoDiaCompleta,
   listPassagensServicoDoDia,
+  mensagemBloqueioPassagemServicoPendente,
   motoristaJaConfirmouRecebimento,
   passagemServicoCorpoTexto,
   PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO,
@@ -112,8 +116,20 @@ export function PassagemServicoModal({
       setEscolhaOpen(true);
       return;
     }
-    setFluxo(papel === "sair" ? "passagem" : "recebimento");
-  }, [open, bundle, motoristaNome]);
+    if (papel === "sair") {
+      setFluxo("passagem");
+      return;
+    }
+    // Entrar: recebimento só se a passagem do dia De estiver completa.
+    if (!isPassagemServicoDiaCompleta(bundle, items, de)) {
+      const isoDe = ptBrToIsoDate(de);
+      const plantao = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
+      window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
+      onOpenChange(false);
+      return;
+    }
+    setFluxo("recebimento");
+  }, [open, bundle, motoristaNome, items, onOpenChange]);
 
   const passagensDoDiaDe = useMemo(
     () => (isCompleteDatePtBr(dataDe) ? listPassagensServicoDoDia(items, dataDe) : []),
@@ -189,6 +205,12 @@ export function PassagemServicoModal({
 
   function iniciarRecebimentoRubrica() {
     if (!passagemRecebimento) return;
+    if (!isPassagemServicoDiaCompleta(bundle, items, dataDe)) {
+      const isoDe = ptBrToIsoDate(dataDe);
+      const plantao = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
+      window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
+      return;
+    }
     if (motoristaJaConfirmouRecebimento(passagemRecebimento, motoristaNome)) {
       window.alert("O recebimento desta passagem já foi confirmado por si.");
       return;
@@ -311,6 +333,13 @@ export function PassagemServicoModal({
               variant="outline"
               className="min-h-11 w-full rounded-xl font-semibold"
               onClick={() => {
+                if (!isPassagemServicoDiaCompleta(bundle, items, dataDe)) {
+                  const isoDe = ptBrToIsoDate(dataDe);
+                  const plantao =
+                    bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
+                  window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
+                  return;
+                }
                 setEscolhaOpen(false);
                 setFluxo("recebimento");
               }}

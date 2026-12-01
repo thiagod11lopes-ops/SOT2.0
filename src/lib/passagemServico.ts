@@ -138,14 +138,35 @@ export type BloqueioPassagemRegistro = {
 };
 
 /**
- * Bloqueia registos no mobile para motoristas que entram no dia atual
- * enquanto não existir passagem de serviço do dia De (ontem).
- * Não bloqueia quem só sai (precisam registar a passagem) nem quem está fora da escala.
+ * True quando a passagem do dia «De» está completa (todos os «S» passaram,
+ * ou existe passagem legada sem nome). Sem escala no dia De → true (nada a exigir).
+ */
+export function isPassagemServicoDiaCompleta(
+  bundle: DetalheServicoBundle | null | undefined,
+  unlinkedItems: readonly UnlinkedDepartureOccurrence[],
+  dataDePtBr: string,
+): boolean {
+  const de = normalizeLegacyDateToPtBr(dataDePtBr.trim());
+  if (!de) return true;
+  const isoDe = ptBrToIsoDate(de);
+  const saemNomes = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
+  const passagens = listPassagensServicoDoDia(unlinkedItems, de);
+  const { keys: passouKeys, legadoSemNome } = keysMotoristasQuePassaram(passagens);
+  if (saemNomes.length === 0) return true;
+  if (legadoSemNome && passouKeys.size === 0) return passagens.length > 0;
+  return saemNomes.every((n) => passouKeys.has(normalizeDriverKey(n)));
+}
+
+/**
+ * Bloqueia edição/registos do dia atual enquanto a passagem do plantão anterior
+ * (dia De = ontem) não estiver completa.
+ * A passagem de serviço em si permanece sempre permitida (modal próprio).
+ * O recebimento também fica bloqueado enquanto a passagem não estiver completa.
  */
 export function resolveBloqueioRegistroPorPassagemPendente(
   bundle: DetalheServicoBundle | null | undefined,
   unlinkedItems: readonly UnlinkedDepartureOccurrence[],
-  motoristaNome: string,
+  _motoristaNome: string,
   dataParaPtBr: string = getCurrentDatePtBr(),
 ): BloqueioPassagemRegistro {
   const livre: BloqueioPassagemRegistro = {
@@ -153,16 +174,11 @@ export function resolveBloqueioRegistroPorPassagemPendente(
     message: "",
     motoristasPlantaoAnterior: [],
   };
-  const nome = motoristaNome.trim();
   const para = dataParaPtBr.trim();
-  if (!nome || !para) return livre;
+  if (!para) return livre;
 
   const de = addDaysPtBr(para, -1);
-  const papel = resolvePassagemPapelEscala(bundle, nome, de, para);
-  if (papel !== "entrar" && papel !== "ambos") return livre;
-
-  const passagens = listPassagensServicoDoDia(unlinkedItems, de);
-  if (passagens.length > 0) return livre;
+  if (isPassagemServicoDiaCompleta(bundle, unlinkedItems, de)) return livre;
 
   const isoDe = ptBrToIsoDate(de);
   const motoristasPlantaoAnterior = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
@@ -191,12 +207,19 @@ export function alertIfRegistroBloqueadoPorPassagemPendente(
   return true;
 }
 
+/** Visual do selo P/R na home: ok=verde, pendente=vermelho, na=branco. */
+export type PassagemCheckVisual = "ok" | "pendente" | "na";
+
 export type PassagemChecklistPessoa = {
   motorista: string;
-  /** Confirmou passagem (checklist azul). */
+  /** Confirmou passagem. */
   passou: boolean;
-  /** Confirmou recebimento (checklist verde). */
+  /** Confirmou recebimento. */
   recebeu: boolean;
+  /** Selo «P»: ok / pendente / não se aplica. */
+  pStatus: PassagemCheckVisual;
+  /** Selo «R»: ok / pendente / não se aplica. */
+  rStatus: PassagemCheckVisual;
 };
 
 export type SituacaoPassagemDia =
@@ -303,31 +326,36 @@ export function buildResumoPassagensUltimosDias(
     const { keys: passouKeys, legadoSemNome } = keysMotoristasQuePassaram(passagens);
     const recebeuKeys = keysMotoristasQueReceberam(passagens);
     /**
-     * «P» só para quem sai neste período (dia De), e só se o motorista estiver
-     * identificado na passagem. Legado sem nome não marca todos os «P».
-     * Quem entra (dia Para) nunca recebe «P» aqui — só passa no período seguinte.
+     * «P» só para quem sai (dia De); «R» só para quem entra (dia Para).
+     * O outro selo fica «na» (fundo branco). Pendente = vermelho; ok = verde.
      */
     const saem: PassagemChecklistPessoa[] = saemNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
+      const passou = passouKeys.has(key);
       return {
         motorista,
-        passou: passouKeys.has(key),
+        passou,
         recebeu: false,
+        pStatus: passou ? "ok" : "pendente",
+        rStatus: "na",
       };
     });
     // Plantão De completo: todos identificados passaram, ou passagem legada sem nome.
     const passagemCompleta =
       saem.length === 0
-        ? passagens.length > 0
+        ? true
         : legadoSemNome && passouKeys.size === 0
           ? passagens.length > 0
           : saem.every((p) => p.passou);
     const entram: PassagemChecklistPessoa[] = entramNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
+      const recebeu = passagemCompleta && recebeuKeys.has(key);
       return {
         motorista,
         passou: false,
-        recebeu: passagemCompleta && recebeuKeys.has(key),
+        recebeu,
+        pStatus: "na",
+        rStatus: recebeu ? "ok" : "pendente",
       };
     });
     const { situacao, situacaoLabel } = situacaoPassagemDia(saem, entram);

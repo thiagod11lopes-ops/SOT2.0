@@ -797,6 +797,8 @@ body {
   border-radius: 0.22rem;
   padding: 0 0.12rem;
   line-height: 1;
+  background: #fff;
+  color: #000 !important;
 }
 
 .home-passagem-check-letter {
@@ -804,46 +806,29 @@ body {
   font-weight: 800 !important;
   letter-spacing: 0;
   line-height: 1 !important;
+  color: #000 !important;
 }
 
-/* Passagem — azul (P) */
-.home-passagem-check--passagem {
-  border-color: rgb(37 99 235 / 0.5);
-  background: rgb(239 246 255);
-  color: rgb(37 99 235) !important;
+/* P/R: letra sempre preta; fundo branco (N/A), verde (ok) ou vermelho (pendente). */
+.home-passagem-check.is-na {
+  border-color: hsl(var(--border));
+  background: #fff;
 }
 
-.home-passagem-check--passagem .home-passagem-check-letter {
-  color: rgb(37 99 235) !important;
+.home-passagem-check.is-done {
+  border-color: rgb(22 163 74);
+  background: rgb(34 197 94);
 }
 
-.home-passagem-check--passagem.is-done {
-  border-color: rgb(37 99 235 / 0.9);
-  background: rgb(37 99 235);
+.home-passagem-check.is-pending {
+  border-color: rgb(185 28 28);
+  background: rgb(239 68 68);
 }
 
-.home-passagem-check--passagem.is-done .home-passagem-check-letter {
-  color: #fff !important;
-}
-
-/* Recebimento — verde (R) */
-.home-passagem-check--recebimento {
-  border-color: rgb(5 150 105 / 0.5);
-  background: rgb(236 253 245);
-  color: rgb(5 150 105) !important;
-}
-
-.home-passagem-check--recebimento .home-passagem-check-letter {
-  color: rgb(5 150 105) !important;
-}
-
-.home-passagem-check--recebimento.is-done {
-  border-color: rgb(5 150 105 / 0.9);
-  background: rgb(16 185 129);
-}
-
-.home-passagem-check--recebimento.is-done .home-passagem-check-letter {
-  color: #fff !important;
+.home-passagem-check.is-done .home-passagem-check-letter,
+.home-passagem-check.is-pending .home-passagem-check-letter,
+.home-passagem-check.is-na .home-passagem-check-letter {
+  color: #000 !important;
 }
 
 .home-passagem-name {

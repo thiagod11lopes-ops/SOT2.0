@@ -65,6 +65,7 @@ export function DepartureCard({
   isSelectedForExcluir,
   onSelectForExcluir,
   allowMobileEdit = true,
+  mobileEditBlockedHint,
   mergedDestinoDisplay,
   mergedSetorDisplay,
   mergedRecords,
@@ -78,6 +79,8 @@ export function DepartureCard({
   onSelectForExcluir?: () => void;
   /** No separador mobile, só o dia atual pode ser alterado; outros dias são só leitura. */
   allowMobileEdit?: boolean;
+  /** Mensagem quando `allowMobileEdit` é false (ex.: passagem do dia anterior pendente). */
+  mobileEditBlockedHint?: string;
   /** Quando vários registos são fundidos num cartão (mesma hora, viatura e motorista): destino combinado. */
   mergedDestinoDisplay?: string;
   /** Idem: setores combinados (vista administrativa). */
@@ -501,7 +504,8 @@ export function DepartureCard({
           ) : null}
           {!allowMobileEdit ? (
             <p className="text-sm text-[hsl(var(--muted-foreground))]">
-              Apenas saídas do dia de hoje podem ser editadas neste separador.
+              {mobileEditBlockedHint?.trim() ||
+                "Apenas saídas do dia de hoje podem ser editadas neste separador."}
             </p>
           ) : null}
           <p className="text-[0.65rem] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
@@ -731,7 +735,8 @@ export function DepartureCard({
           ) : null}
           {!allowMobileEdit ? (
             <p className="text-sm text-[hsl(var(--muted-foreground))]">
-              Apenas saídas do dia de hoje podem ser editadas neste separador.
+              {mobileEditBlockedHint?.trim() ||
+                "Apenas saídas do dia de hoje podem ser editadas neste separador."}
             </p>
           ) : null}
           <div className="grid grid-cols-2 gap-3">

@@ -2,11 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSaidasMobileFilterDate } from "./saidas-mobile-filter-date-context";
 import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useDepartures } from "../context/departures-context";
+import { useDetalheServico } from "../context/detalhe-servico-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { UnlinkedOccurrencesBlock } from "../components/unlinked-occurrences-block";
 import { groupDeparturesForListDisplay, type DepartureRecord, type DepartureType } from "../types/departure";
 import { DepartureDeleteOrCancelModal } from "../components/departure-delete-or-cancel-modal";
 import { addDaysPtBr, getCurrentDatePtBr, isDepartureKmFieldsEditableByDate, normalizeDatePtBr, ptBrToIsoDate } from "../lib/dateFormat";
+import {
+  alertIfRegistroBloqueadoPorPassagemPendente,
+  mensagemBloqueioPassagemServicoPendente,
+  resolveBloqueioRegistroPorPassagemPendente,
+} from "../lib/passagemServico";
+import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 import { parseHhMm } from "../lib/timeInput";
 import { DepartureCard } from "./departure-card";
 import { cn } from "../lib/utils";
@@ -67,7 +74,8 @@ function newAmbulanciaPayload(dataSaida: string): Omit<DepartureRecord, "id" | "
 export function SaidasPage({ tipo }: { tipo: DepartureType }) {
   const { departures, updateDepartureKmFields, updateDeparture, addDeparture, removeDeparture } =
     useDepartures();
-  const { entriesForPdf } = useUnlinkedOccurrences();
+  const { bundle: detalheServicoBundle } = useDetalheServico();
+  const { entriesForPdf, items: unlinkedOccurrenceItems } = useUnlinkedOccurrences();
   const [excluirModalId, setExcluirModalId] = useState<string | null>(null);
   const excluirModalRecord = useMemo(
     () => (excluirModalId ? departures.find((d) => d.id === excluirModalId) ?? null : null),
@@ -124,10 +132,33 @@ export function SaidasPage({ tipo }: { tipo: DepartureType }) {
   const isoForPicker = ptBrToIsoDate(filterDate);
   const hoje = getCurrentDatePtBr();
   const filtroEhHojeCompleto = isCompleteDatePtBr(filterDate) && filterDate === hoje;
-  const podeNovaAmbulancia = filtroEhHojeCompleto;
+  const bloqueioEdicaoHoje =
+    tipo === "Ambulância"
+      ? resolveBloqueioRegistroPorPassagemPendente(
+          detalheServicoBundle,
+          unlinkedOccurrenceItems,
+          loadActiveMobileMotorista() ?? "",
+          hoje,
+        )
+      : { blocked: false, message: "", motoristasPlantaoAnterior: [] as string[] };
+  const edicaoHojeBloqueadaPorPassagem = bloqueioEdicaoHoje.blocked;
+  const hintEdicaoBloqueadaPassagem = edicaoHojeBloqueadaPorPassagem
+    ? mensagemBloqueioPassagemServicoPendente(bloqueioEdicaoHoje.motoristasPlantaoAnterior)
+    : undefined;
+  const podeNovaAmbulancia = filtroEhHojeCompleto && !edicaoHojeBloqueadaPorPassagem;
 
   function handleNovaAmbulancia() {
     if (!filtroEhHojeCompleto) return;
+    if (
+      alertIfRegistroBloqueadoPorPassagemPendente(
+        detalheServicoBundle,
+        unlinkedOccurrenceItems,
+        loadActiveMobileMotorista() ?? "",
+        hoje,
+      )
+    ) {
+      return;
+    }
     const newId = addDeparture(newAmbulanciaPayload(filterDate));
     setPendingCenterId(newId);
   }
@@ -331,7 +362,8 @@ export function SaidasPage({ tipo }: { tipo: DepartureType }) {
         ) : (
           mergedGroups.map((group) => {
             const r = group.primary;
-            const editavelMobile = r.dataSaida === hoje;
+            const editavelMobile =
+              r.dataSaida === hoje && !(tipo === "Ambulância" && edicaoHojeBloqueadaPorPassagem);
             const cardKey = group.records.map((x) => x.id).join("|");
             return (
               <li key={cardKey} data-departure-id={r.id}>
@@ -341,6 +373,11 @@ export function SaidasPage({ tipo }: { tipo: DepartureType }) {
                   mergedDestinoDisplay={group.destinoDisplay}
                   mergedSetorDisplay={group.setorDisplay}
                   allowMobileEdit={editavelMobile}
+                  mobileEditBlockedHint={
+                    r.dataSaida === hoje && hintEdicaoBloqueadaPassagem
+                      ? hintEdicaoBloqueadaPassagem
+                      : undefined
+                  }
                   onPatchKm={(patch) => {
                     if (!isDepartureKmFieldsEditableByDate(r.dataSaida)) return;
                     updateDepartureKmFields(r.id, patch);

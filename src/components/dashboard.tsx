@@ -177,6 +177,18 @@ function isoDateFromDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+function passagemCheckStatusClass(status: PassagemChecklistPessoa["pStatus"]): string {
+  if (status === "ok") return "is-done";
+  if (status === "pendente") return "is-pending";
+  return "is-na";
+}
+
+function passagemCheckStatusLabel(kind: "P" | "R", status: PassagemChecklistPessoa["pStatus"]): string {
+  if (status === "ok") return kind === "P" ? "passagem confirmada" : "recebimento confirmado";
+  if (status === "pendente") return kind === "P" ? "passagem pendente" : "recebimento pendente";
+  return kind === "P" ? "passagem não se aplica" : "recebimento não se aplica";
+}
+
 function PassagemChecklistNomes({
   pessoas,
   emptyLabel,
@@ -192,15 +204,26 @@ function PassagemChecklistNomes({
       {pessoas.map((p) => {
         const tip = [
           p.motorista,
-          p.recebeu ? "Recebimento: sim" : "Recebimento: não",
-          p.passou ? "Passagem: sim" : "Passagem: não",
+          p.rStatus === "ok"
+            ? "Recebimento: sim"
+            : p.rStatus === "pendente"
+              ? "Recebimento: pendente"
+              : "Recebimento: —",
+          p.pStatus === "ok"
+            ? "Passagem: sim"
+            : p.pStatus === "pendente"
+              ? "Passagem: pendente"
+              : "Passagem: —",
         ].join(" · ");
         return (
           <li key={p.motorista} className="home-passagem-checklist-item" title={tip}>
             <span className="home-passagem-checks">
               <span
-                className={cn("home-passagem-check home-passagem-check--recebimento", p.recebeu && "is-done")}
-                aria-label={`${p.motorista}: recebimento ${p.recebeu ? "confirmado" : "pendente"}`}
+                className={cn(
+                  "home-passagem-check home-passagem-check--recebimento",
+                  passagemCheckStatusClass(p.rStatus),
+                )}
+                aria-label={`${p.motorista}: ${passagemCheckStatusLabel("R", p.rStatus)}`}
                 title="R — Recebimento"
               >
                 <span className="home-passagem-check-letter" aria-hidden>
@@ -208,8 +231,11 @@ function PassagemChecklistNomes({
                 </span>
               </span>
               <span
-                className={cn("home-passagem-check home-passagem-check--passagem", p.passou && "is-done")}
-                aria-label={`${p.motorista}: passagem ${p.passou ? "confirmada" : "pendente"}`}
+                className={cn(
+                  "home-passagem-check home-passagem-check--passagem",
+                  passagemCheckStatusClass(p.pStatus),
+                )}
+                aria-label={`${p.motorista}: ${passagemCheckStatusLabel("P", p.pStatus)}`}
                 title="P — Passagem"
               >
                 <span className="home-passagem-check-letter" aria-hidden>
