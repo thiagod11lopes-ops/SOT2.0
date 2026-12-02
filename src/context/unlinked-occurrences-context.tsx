@@ -33,7 +33,8 @@ type UnlinkedOccurrencesContextValue = {
     texto: string;
     rubrica?: string;
     motorista?: string;
-  }) => void;
+    placa?: string;
+  }) => string | undefined;
   /**
    * Substitui passagens de serviço do dia: remove os ids indicados e grava a nova
    * ocorrência numa única atualização (evita corrida na nuvem).
@@ -154,12 +155,14 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       texto: string;
       rubrica?: string;
       motorista?: string;
+      placa?: string;
     }) => {
       const texto = args.texto.trim();
       const dataSaida = args.dataSaida.trim();
       const rubrica = (args.rubrica ?? "").trim();
       const motorista = (args.motorista ?? "").trim();
-      if (!texto || !dataSaida) return;
+      const placa = (args.placa ?? "").trim();
+      if (!texto || !dataSaida) return undefined;
 
       bumpLocalMutation(); // Sinaliza uma mutação local para potencialmente suprimir o remoto por um tempo
 
@@ -170,6 +173,7 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
         texto,
         rubrica,
         motorista: motorista || undefined,
+        placa: placa || undefined,
         createdAt: Date.now(),
       };
 
@@ -192,6 +196,7 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
         }
         return nextDoc;
       });
+      return newUnlinkedItem.id;
     },
     [bumpLocalMutation, useCloud],
   );
@@ -286,10 +291,14 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       return doc.items
         .filter((i) => normalizeLegacyDateToPtBr(i.dataSaida) === d && i.tipo === tipo)
         .sort((a, b) => a.createdAt - b.createdAt)
-        .map((i) => ({
-          texto: i.texto.trim(),
-          rubrica: i.rubrica.trim() || undefined,
-        }))
+        .map((i) => {
+          const corpo = i.texto.trim();
+          const placa = (i.placa ?? "").trim();
+          return {
+            texto: placa ? `${placa}: ${corpo}` : corpo,
+            rubrica: i.rubrica.trim() || undefined,
+          };
+        })
         .filter((e) => e.texto.length > 0);
     },
     [doc.items],

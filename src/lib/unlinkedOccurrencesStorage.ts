@@ -39,6 +39,7 @@ export function normalizeUnlinkedOccurrencesDoc(raw: unknown): UnlinkedOccurrenc
     const texto = typeof o.texto === "string" ? o.texto.trim() : "";
     const rubrica = typeof o.rubrica === "string" ? o.rubrica.trim() : "";
     const motorista = typeof o.motorista === "string" ? o.motorista.trim() : "";
+    const placa = typeof o.placa === "string" ? o.placa.trim() : "";
     const dataSaidaFixed = typeof o.dataSaida === "string" ? o.dataSaida.trim() : "";
     if (!texto || !dataSaidaFixed) continue;
     if (o.tipo !== "Administrativa" && o.tipo !== "Ambulância") continue;
@@ -50,6 +51,7 @@ export function normalizeUnlinkedOccurrencesDoc(raw: unknown): UnlinkedOccurrenc
       texto,
       rubrica,
       motorista: motorista || undefined,
+      placa: placa || undefined,
       createdAt: typeof o.createdAt === "number" && Number.isFinite(o.createdAt) ? o.createdAt : Date.now(),
       ...(rubricasRecebimento ? { rubricasRecebimento } : {}),
     });

@@ -46,6 +46,7 @@ interface UnlinkedOccurrencePayload {
   texto: string;
   rubrica?: string;
   motorista?: string;
+  placa?: string;
 }
 
 function isUnlinkedOccurrenceId(id: string): boolean {
@@ -173,6 +174,7 @@ export function OcorrenciasPage() {
         ) {
           const rawItems = (payload as { items: UnlinkedOccurrencePayload[] }).items;
           const extractedUnlinked: Occurrence[] = rawItems.map((item) => {
+            const placa = typeof item.placa === "string" ? item.placa.trim() : "";
             return {
               id: item.id,
               dataLabel: normalizeLegacyDateToPtBr(item.dataSaida) || "—",
@@ -180,7 +182,7 @@ export function OcorrenciasPage() {
                 formatTimeFromEpoch(item.createdAt) ?? "—",
               sortKey: item.createdAt,
               description: item.texto,
-              placa: undefined,
+              placa: placa || undefined,
               motorista: formatMotoristaLabel(item.motorista),
               rubricas: item.rubrica ? [item.rubrica] : undefined,
               isUnlinked: true,
@@ -346,9 +348,13 @@ export function OcorrenciasPage() {
                           <span className="mt-1.5 inline-flex rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
                             Nova ocorrência — toque para cancelar aviso
                           </span>
-                        ) : occurrence.isUnlinked ? (
+                        ) : occurrence.isUnlinked && !occurrence.placa ? (
                           <span className="mt-1.5 inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
-                            Sem placa
+                            Sem saída
+                          </span>
+                        ) : occurrence.isUnlinked && occurrence.placa ? (
+                          <span className="mt-1.5 inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                            VTR sem saída
                           </span>
                         ) : null}
                       </button>
