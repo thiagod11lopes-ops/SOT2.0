@@ -22,8 +22,11 @@ export type NovaOcorrenciaAviso = {
   /** Id da ocorrência / passagem de origem (uo-… ou id da saída). */
   sourceId: string;
   createdAt: number;
-  /** Cancelado na aba Ocorrências (clique na descrição). */
+  /** Aceite / cancelado na aba Ocorrências (ícone Aceitar). */
   dismissed: boolean;
+  /** Nome de guerra de quem aceitou (mesma marca das edições de saída). */
+  aceitouPorLogin: string;
+  aceitouEm: number;
 };
 
 export type NovaOcorrenciaAvisosDoc = {
@@ -56,6 +59,10 @@ export function normalizeNovaOcorrenciaAvisosDoc(raw: unknown): NovaOcorrenciaAv
       o.source === "ocorrencia_desvinculada"
         ? o.source
         : "ocorrencia_desvinculada";
+    const aceitouPorLogin =
+      typeof o.aceitouPorLogin === "string" ? o.aceitouPorLogin.trim() : "";
+    const aceitouEm =
+      typeof o.aceitouEm === "number" && Number.isFinite(o.aceitouEm) ? o.aceitouEm : 0;
     items.push({
       id,
       description,
@@ -64,11 +71,39 @@ export function normalizeNovaOcorrenciaAvisosDoc(raw: unknown): NovaOcorrenciaAv
       sourceId,
       createdAt:
         typeof o.createdAt === "number" && Number.isFinite(o.createdAt) ? o.createdAt : Date.now(),
-      dismissed: o.dismissed === true,
+      dismissed: o.dismissed === true || Boolean(aceitouPorLogin),
+      aceitouPorLogin,
+      aceitouEm,
     });
   }
   items.sort((a, b) => b.createdAt - a.createdAt);
   return { items };
+}
+
+/** Resolve o aviso ligado a uma linha da aba Ocorrências (por id, sourceId ou descrição). */
+export function findAvisoForOccurrence(
+  doc: NovaOcorrenciaAvisosDoc,
+  args: { id: string; description: string; isAvisoPendente?: boolean },
+): NovaOcorrenciaAviso | null {
+  const id = args.id.trim();
+  if (!id) return null;
+  if (args.isAvisoPendente) {
+    return doc.items.find((a) => a.id === id) ?? null;
+  }
+  const bySource = doc.items.find((a) => a.sourceId && a.sourceId === id);
+  if (bySource) return bySource;
+  const desc = args.description.trim().toLowerCase();
+  if (!desc) return null;
+  return doc.items.find((a) => a.description.trim().toLowerCase() === desc) ?? null;
+}
+
+/** Nome de guerra de quem aceitou (se já houver aceite). */
+export function aceitouPorLoginForOccurrence(
+  doc: NovaOcorrenciaAvisosDoc,
+  args: { id: string; description: string; isAvisoPendente?: boolean },
+): string {
+  const aviso = findAvisoForOccurrence(doc, args);
+  return (aviso?.aceitouPorLogin ?? "").trim();
 }
 
 export function listAvisosPendentes(doc: NovaOcorrenciaAvisosDoc): NovaOcorrenciaAviso[] {

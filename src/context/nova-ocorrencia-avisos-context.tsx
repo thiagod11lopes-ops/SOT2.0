@@ -38,6 +38,16 @@ type Value = {
   }) => void;
   dismissAviso: (avisoId: string) => void;
   dismissBySourceId: (sourceId: string) => void;
+  /**
+   * Aceita o aviso (para de piscar) e grava o nome de guerra de quem aceitou.
+   * Coincide por id do aviso, sourceId da ocorrência e/ou descrição.
+   */
+  aceitarOcorrencia: (args: {
+    avisoId?: string;
+    sourceId?: string;
+    description?: string;
+    login: string;
+  }) => void;
   pendentesPorPlaca: (placa: string) => NovaOcorrenciaAviso[];
 };
 
@@ -132,6 +142,8 @@ export function NovaOcorrenciaAvisosProvider({ children }: { children: ReactNode
           sourceId: (args.sourceId ?? "").trim(),
           createdAt: Date.now(),
           dismissed: false,
+          aceitouPorLogin: "",
+          aceitouEm: 0,
         };
         const next = normalizeNovaOcorrenciaAvisosDoc({ items: [item, ...prev.items] });
         persist(next);
@@ -175,6 +187,39 @@ export function NovaOcorrenciaAvisosProvider({ children }: { children: ReactNode
     [bumpLocal, persist],
   );
 
+  const aceitarOcorrencia = useCallback(
+    (args: { avisoId?: string; sourceId?: string; description?: string; login: string }) => {
+      const login = args.login.trim();
+      if (!login) return;
+      const avisoId = (args.avisoId ?? "").trim();
+      const sourceId = (args.sourceId ?? "").trim();
+      const description = (args.description ?? "").trim().toLowerCase();
+      const now = Date.now();
+      bumpLocal();
+      setDoc((prev) => {
+        const next: NovaOcorrenciaAvisosDoc = {
+          items: prev.items.map((a) => {
+            const match =
+              (avisoId && a.id === avisoId) ||
+              (sourceId && a.sourceId === sourceId) ||
+              (description && a.description.trim().toLowerCase() === description);
+            if (!match) return a;
+            if (a.dismissed && a.aceitouPorLogin) return a;
+            return {
+              ...a,
+              dismissed: true,
+              aceitouPorLogin: a.aceitouPorLogin || login,
+              aceitouEm: a.aceitouEm || now,
+            };
+          }),
+        };
+        persist(next);
+        return next;
+      });
+    },
+    [bumpLocal, persist],
+  );
+
   const value = useMemo<Value>(
     () => ({
       doc,
@@ -183,9 +228,10 @@ export function NovaOcorrenciaAvisosProvider({ children }: { children: ReactNode
       pushAviso,
       dismissAviso,
       dismissBySourceId,
+      aceitarOcorrencia,
       pendentesPorPlaca: (placa: string) => listAvisosPendentesPorPlaca(doc, placa),
     }),
-    [doc, pushAviso, dismissAviso, dismissBySourceId],
+    [doc, pushAviso, dismissAviso, dismissBySourceId, aceitarOcorrencia],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

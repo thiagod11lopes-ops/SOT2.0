@@ -1,6 +1,6 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { useEffect, useState, useMemo } from "react";
-import { AlertTriangle, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Trash2, X } from "lucide-react";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -23,6 +23,12 @@ import { cn } from "../lib/utils";
 import { normalizeLegacyDateToPtBr } from "../lib/dateFormat";
 import { parseHhMm, normalize24hTime } from "../lib/timeInput";
 import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
+import { useSotDesktopAccess } from "../context/sot-desktop-access-context";
+import { departureEditLoginInitial } from "../lib/departureEditAccess";
+import {
+  aceitouPorLoginForOccurrence,
+  findAvisoForOccurrence,
+} from "../lib/novaOcorrenciaAvisos";
 
 interface Occurrence {
   id: string;
@@ -113,24 +119,26 @@ function RubricaCell({ rubricas }: { rubricas?: string[] }) {
 }
 
 export function OcorrenciasPage() {
-  const { dismissBySourceId, dismissAviso, pendentes } = useNovaOcorrenciaAvisos();
+  const { doc, dismissBySourceId, pendentes, aceitarOcorrencia } = useNovaOcorrenciaAvisos();
+  const { nomeGuerraAtual } = useSotDesktopAccess();
   const [departuresOccurrences, setDeparturesOccurrences] = useState<Occurrence[]>([]);
   const [unlinkedOccurrences, setUnlinkedOccurrences] = useState<Occurrence[]>([]);
   const [showDeleteConfirmationModal, setShowDeleteConfirmationModal] = useState(false);
   const [occurrenceToDeleteId, setOccurrenceToDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  function cancelarAvisoDaOcorrencia(occurrence: Occurrence) {
-    if (occurrence.isAvisoPendente) {
-      dismissAviso(occurrence.id);
+  function aceitarOcorrenciaDaLinha(occurrence: Occurrence) {
+    const login = nomeGuerraAtual.trim();
+    if (!login) {
+      window.alert("Inicie sessão com o seu nome de guerra para aceitar a ocorrência.");
       return;
     }
-    dismissBySourceId(occurrence.id);
-    const desc = occurrence.description.trim();
-    for (const a of pendentes) {
-      if (a.sourceId === occurrence.id) continue;
-      if (a.description.trim() === desc) dismissAviso(a.id);
-    }
+    aceitarOcorrencia({
+      avisoId: occurrence.isAvisoPendente ? occurrence.id : undefined,
+      sourceId: occurrence.isAvisoPendente ? undefined : occurrence.id,
+      description: occurrence.description,
+      login,
+    });
   }
 
   useEffect(() => {
@@ -319,11 +327,20 @@ export function OcorrenciasPage() {
                 <TableHead className="w-[6.5rem]">Placa</TableHead>
                 <TableHead className="min-w-[8rem]">Motorista</TableHead>
                 <TableHead className="w-[8.5rem]">Rubrica</TableHead>
-                <TableHead className="w-[4.5rem] text-center">Ações</TableHead>
+                <TableHead className="w-[7.5rem] text-center">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="[&_tr:nth-child(odd)]:bg-transparent [&_tr:nth-child(even)]:bg-[hsl(var(--muted))]/20">
-              {allOccurrences.map((occurrence) => (
+              {allOccurrences.map((occurrence) => {
+                const aviso = findAvisoForOccurrence(doc, occurrence);
+                const pendente = Boolean(
+                  aviso ? !aviso.dismissed : occurrence.isAvisoPendente,
+                );
+                const aceiteLogin =
+                  aceitouPorLoginForOccurrence(doc, occurrence) ||
+                  (aviso?.aceitouPorLogin ?? "").trim();
+                const inicial = departureEditLoginInitial(aceiteLogin);
+                return (
                   <TableRow
                     key={occurrence.id}
                     className="group border-[hsl(var(--border))]/60 transition-colors hover:bg-[hsl(var(--accent))]/30"
@@ -335,18 +352,13 @@ export function OcorrenciasPage() {
                       {occurrence.horaLabel}
                     </TableCell>
                     <TableCell className="max-w-md">
-                      <button
-                        type="button"
-                        className="w-full rounded-md px-1 py-0.5 text-left transition-colors hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40"
-                        title="Tocar para cancelar o aviso «Nova ocorrência» na página principal"
-                        onClick={() => cancelarAvisoDaOcorrencia(occurrence)}
-                      >
+                      <div className="px-1 py-0.5">
                         <p className="line-clamp-3 text-sm leading-snug text-[hsl(var(--foreground))]">
                           {occurrence.description}
                         </p>
-                        {occurrence.isAvisoPendente ? (
+                        {pendente ? (
                           <span className="mt-1.5 inline-flex rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-                            Nova ocorrência — toque para cancelar aviso
+                            Aguardando aceite
                           </span>
                         ) : occurrence.isUnlinked && !occurrence.placa ? (
                           <span className="mt-1.5 inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
@@ -357,7 +369,7 @@ export function OcorrenciasPage() {
                             VTR sem saída
                           </span>
                         ) : null}
-                      </button>
+                      </div>
                     </TableCell>
                     <TableCell>
                       {occurrence.placa ? (
@@ -384,22 +396,42 @@ export function OcorrenciasPage() {
                       <RubricaCell rubricas={occurrence.rubricas} />
                     </TableCell>
                     <TableCell className="text-center">
-                      {occurrence.isAvisoPendente ? (
-                        <span className="text-xs text-[hsl(var(--muted-foreground))]">—</span>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Excluir ocorrência"
-                          className="h-8 w-8 rounded-lg opacity-70 transition-opacity group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-600"
-                          onClick={() => handleDeleteClick(occurrence.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
+                      <div className="inline-flex items-center justify-center gap-0.5">
+                        {pendente ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Aceitar ocorrência (para o alerta na página inicial)"
+                            className="h-8 w-8 rounded-lg text-emerald-700 opacity-90 transition-opacity hover:bg-emerald-500/10 hover:text-emerald-800 group-hover:opacity-100"
+                            onClick={() => aceitarOcorrenciaDaLinha(occurrence)}
+                          >
+                            <Check className="h-4 w-4" />
+                          </Button>
+                        ) : inicial ? (
+                          <span
+                            className="sot-edit-login-inicial mr-0.5 inline-flex h-8 w-7 items-center justify-center"
+                            title={`Aceite por ${aceiteLogin}`}
+                            aria-label={`Aceite por ${aceiteLogin}`}
+                          >
+                            {inicial}
+                          </span>
+                        ) : null}
+                        {occurrence.isAvisoPendente ? null : (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Excluir ocorrência"
+                            className="h-8 w-8 rounded-lg opacity-70 transition-opacity group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-600"
+                            onClick={() => handleDeleteClick(occurrence.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         </div>

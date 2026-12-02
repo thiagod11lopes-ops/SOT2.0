@@ -1090,8 +1090,8 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
             </CardHeader>
             <CardContent className="max-h-[min(70vh,28rem)] space-y-2 overflow-y-auto p-4">
               <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                Os avisos só são cancelados na aba <strong>Ocorrências</strong> (Frota e Pessoal), ao tocar na
-                descrição da linha.
+                Os avisos só param de piscar na aba <strong>Ocorrências</strong> (Frota e Pessoal), ao
+                aceitar na coluna Ações — fica a inicial de quem aceitou.
               </p>
               {pendentes.length === 0 ? (
                 <p className="text-sm text-[hsl(var(--muted-foreground))]">Nenhuma ocorrência pendente.</p>
