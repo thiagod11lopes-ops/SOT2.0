@@ -2764,13 +2764,16 @@ export function DetalheServicoSheet() {
                       <strong>{substituicaoModal.fromMotorista}</strong> já está com X no S em{" "}
                       <strong>{formatIsoDatePtBr(substituicaoModal.dayKey)}</strong>, mas as viaturas
                       ainda não foram transferidas. Escolha quem assume a vistoria neste dia (pode ser
-                      quem já tem <strong>S</strong>).
+                      quem já tem <strong>S</strong>). Nesse dia o substituto vistoria{" "}
+                      <strong>só</strong> as viaturas de quem ficou com X (as próprias ficam de fora).
                     </>
                   ) : (
                     <>
                       <strong>{substituicaoModal.fromMotorista}</strong> fica com X no S em{" "}
                       <strong>{formatIsoDatePtBr(substituicaoModal.dayKey)}</strong>. O escolhido recebe{" "}
-                      <strong>S</strong> e assume as viaturas dele para vistoria neste dia.
+                      <strong>S</strong> e, neste dia, vistoria <strong>só</strong> as viaturas de{" "}
+                      {substituicaoModal.fromMotorista} (as viaturas próprias do substituto são
+                      ignoradas).
                     </>
                   )}
                 </p>
