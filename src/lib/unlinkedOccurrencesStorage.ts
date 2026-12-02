@@ -16,10 +16,13 @@ function normalizeRubricasRecebimento(raw: unknown): PassagemRecebimentoRubrica[
     const motorista = typeof o.motorista === "string" ? o.motorista.trim() : "";
     const rubrica = typeof o.rubrica === "string" ? o.rubrica.trim() : "";
     if (!motorista || !rubrica) continue;
+    const observacao =
+      typeof o.observacao === "string" && o.observacao.trim() ? o.observacao.trim() : undefined;
     out.push({
       motorista,
       rubrica,
       createdAt: typeof o.createdAt === "number" && Number.isFinite(o.createdAt) ? o.createdAt : Date.now(),
+      ...(observacao ? { observacao } : {}),
     });
   }
   return out.length > 0 ? out : undefined;

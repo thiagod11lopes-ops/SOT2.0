@@ -5,6 +5,8 @@ export type PassagemRecebimentoRubrica = {
   motorista: string;
   rubrica: string;
   createdAt: number;
+  /** Observações registadas no recebimento (seguem na passagem do dia seguinte). */
+  observacao?: string;
 };
 
 export type UnlinkedDepartureOccurrence = {

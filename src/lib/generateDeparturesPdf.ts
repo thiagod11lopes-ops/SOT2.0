@@ -16,7 +16,9 @@ import {
 import type { PdfOccurrenceEntry } from "../types/pdfOccurrence";
 import {
   isPassagemServicoTexto,
+  PASSAGEM_OBSERVACOES_SERVICO_TITULO,
   passagemServicoCorpoTexto,
+  stripBlocoObservacoesServico,
 } from "./passagemServico";
 import { normalizeLegacyDateToPtBr, ptBrToIsoDate } from "./dateFormat";
 import { normalizeDriverKey } from "./vistoriaInspectionShared";
@@ -330,14 +332,28 @@ function drawUnlinkedOccurrenceBlock(
   return y + blockH + 1.5;
 }
 
-/** Corpos únicos de passagem (texto padrão sem ocorrência não se repete). */
+/**
+ * Corpos únicos de passagem (texto padrão sem ocorrência não se repete).
+ * O bloco «Observações do serviço» sai dos corpos individuais e aparece uma vez no fim.
+ */
 function corposPassagemUnicos(entries: PdfOccurrenceEntry[]): string[] {
   const out: string[] = [];
+  let blocoObs = "";
+  const obsRe = new RegExp(
+    `${PASSAGEM_OBSERVACOES_SERVICO_TITULO.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*$`,
+    "i",
+  );
   for (const entry of entries) {
-    const corpo = (passagemServicoCorpoTexto(entry.texto) || entry.texto.trim()).trim();
+    let corpo = (passagemServicoCorpoTexto(entry.texto) || entry.texto.trim()).trim();
     if (!corpo) continue;
-    if (!out.includes(corpo)) out.push(corpo);
+    const m = corpo.match(obsRe);
+    if (m?.[0]?.trim()) {
+      if (!blocoObs) blocoObs = m[0].trim();
+      corpo = stripBlocoObservacoesServico(corpo).trim();
+    }
+    if (corpo && !out.includes(corpo)) out.push(corpo);
   }
+  if (blocoObs) out.push(blocoObs);
   return out;
 }
 

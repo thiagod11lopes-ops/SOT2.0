@@ -31,6 +31,87 @@ export const PASSAGEM_SERVICO_TEXTO_PREFIX = "[Passagem de serviço";
 export const PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO =
   "Passo o serviço sem anormalidades e sem ocorrências a registrar. O celular de serviço encontra-se operacional, com carga adequada e apto ao emprego. As viaturas sob minha responsabilidade foram vistoriadas e permanecem em condições de emprego, conforme a escala e as determinações vigentes.";
 
+/** Título do bloco de observações do recebimento, incluído na passagem do dia seguinte e no PDF. */
+export const PASSAGEM_OBSERVACOES_SERVICO_TITULO = "Observações do serviço";
+
+export type ObservacaoRecebimentoPassagem = {
+  motorista: string;
+  observacao: string;
+};
+
+/** Remove um bloco «Observações do serviço» eventualmente já presente no texto. */
+export function stripBlocoObservacoesServico(texto: string): string {
+  const re = new RegExp(
+    `(?:\\n\\s*)?${PASSAGEM_OBSERVACOES_SERVICO_TITULO.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*$`,
+    "i",
+  );
+  return texto.replace(re, "").trimEnd();
+}
+
+/** Formata observações do recebimento anterior para a passagem / PDF. */
+export function formatBlocoObservacoesServico(
+  observacoes: readonly ObservacaoRecebimentoPassagem[],
+): string {
+  const valid = observacoes
+    .map((o) => ({
+      motorista: o.motorista.trim(),
+      observacao: o.observacao.trim(),
+    }))
+    .filter((o) => o.observacao.length > 0);
+  if (valid.length === 0) return "";
+  const body = valid
+    .map((o) => {
+      const lista = o.motorista ? `— ${o.motorista} —\n` : "";
+      return `${lista}${o.observacao}`;
+    })
+    .join("\n\n");
+  return `${PASSAGEM_OBSERVACOES_SERVICO_TITULO}\n${body}`;
+}
+
+/**
+ * Observações registadas no recebimento das passagens do dia anterior a `dataDePtBr`
+ * (seguem na passagem / PDF do dia «De» atual).
+ */
+export function listObservacoesRecebimentoDiaAnterior(
+  items: readonly UnlinkedDepartureOccurrence[],
+  dataDePtBr: string,
+): ObservacaoRecebimentoPassagem[] {
+  const de = normalizeLegacyDateToPtBr(dataDePtBr.trim());
+  if (!de) return [];
+  const deAnterior = addDaysPtBr(de, -1);
+  if (!deAnterior) return [];
+  const passagens = listPassagensServicoDoDia(items, deAnterior);
+  const out: ObservacaoRecebimentoPassagem[] = [];
+  const seen = new Set<string>();
+  for (const p of passagens) {
+    for (const r of p.rubricasRecebimento ?? []) {
+      const observacao = (r.observacao ?? "").trim();
+      if (!observacao) continue;
+      const motorista = (r.motorista ?? "").trim();
+      const key = `${normalizeDriverKey(motorista)}::${observacao}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ motorista, observacao });
+    }
+  }
+  return out;
+}
+
+/** Junta o texto da passagem com o bloco de observações do recebimento do dia anterior. */
+export function mergeTextoPassagemComObservacoesAnteriores(
+  textoPassagem: string,
+  items: readonly UnlinkedDepartureOccurrence[],
+  dataDePtBr: string,
+): string {
+  const base = stripBlocoObservacoesServico(textoPassagem.trim());
+  const bloco = formatBlocoObservacoesServico(
+    listObservacoesRecebimentoDiaAnterior(items, dataDePtBr),
+  );
+  if (!bloco) return base;
+  if (!base) return bloco;
+  return `${base}\n\n${bloco}`;
+}
+
 export type PassagemPapelEscala = "sair" | "entrar" | "ambos" | "nenhum";
 
 export function isPassagemServicoTexto(texto: string): boolean {

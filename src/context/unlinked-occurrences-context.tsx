@@ -53,6 +53,7 @@ type UnlinkedOccurrencesContextValue = {
     passagemId: string;
     motorista: string;
     rubrica: string;
+    observacao?: string;
   }) => void;
   entriesForPdf: (dataSaida: string, tipo: DepartureType) => PdfOccurrenceEntry[];
 };
@@ -241,10 +242,11 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
   );
 
   const addRecebimentoRubricaAPassagem = useCallback(
-    (args: { passagemId: string; motorista: string; rubrica: string }) => {
+    (args: { passagemId: string; motorista: string; rubrica: string; observacao?: string }) => {
       const passagemId = args.passagemId.trim();
       const motorista = args.motorista.trim();
       const rubrica = args.rubrica.trim();
+      const observacao = (args.observacao ?? "").trim();
       if (!passagemId || !motorista || !rubrica) return;
       bumpLocalMutation();
       setDoc((prev) => {
@@ -257,7 +259,12 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
             ...item,
             rubricasRecebimento: [
               ...restantes,
-              { motorista, rubrica, createdAt: Date.now() },
+              {
+                motorista,
+                rubrica,
+                createdAt: Date.now(),
+                ...(observacao ? { observacao } : {}),
+              },
             ],
           };
         });

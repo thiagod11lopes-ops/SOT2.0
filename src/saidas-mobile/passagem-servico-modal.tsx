@@ -12,13 +12,17 @@ import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers
 import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 import { usePassagemTextoPadrao } from "../context/passagem-texto-padrao-context";
 import {
+  formatBlocoObservacoesServico,
+  formatTextosPassagensParaRecebimento,
   isPassagemServicoDiaCompleta,
+  listObservacoesRecebimentoDiaAnterior,
   listPassagensServicoDoDia,
   listPassagensServicoDoMotoristaNoDia,
   mensagemBloqueioPassagemServicoPendente,
-  formatTextosPassagensParaRecebimento,
+  mergeTextoPassagemComObservacoesAnteriores,
   motoristaJaConfirmouRecebimentoNoDia,
   passagemServicoCorpoTexto,
+  PASSAGEM_OBSERVACOES_SERVICO_TITULO,
   PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO,
   resolvePassagemPapelEscala,
   type PassagemPapelEscala,
@@ -61,6 +65,7 @@ export function PassagemServicoModal({
   const foraEscalaTitleId = useId();
   const rubricaTitleId = useId();
   const textId = useId();
+  const obsRecebimentoId = useId();
   const dataDeId = useId();
   const dataParaId = useId();
   const { bundle } = useDetalheServico();
@@ -82,6 +87,7 @@ export function PassagemServicoModal({
   const [passagensRecebimento, setPassagensRecebimento] = useState<UnlinkedDepartureOccurrence[]>(
     [],
   );
+  const [observacaoRecebimento, setObservacaoRecebimento] = useState("");
   const rubricaPadRef = useRef<RubricaSignaturePadHandle>(null);
 
   const motoristaNome = useMemo(
@@ -103,6 +109,7 @@ export function PassagemServicoModal({
     setPendingReplaceIds([]);
     setPendingPayload(null);
     setPassagensRecebimento([]);
+    setObservacaoRecebimento("");
     setEscolhaOpen(false);
     setForaEscalaOpen(false);
     setFluxo(null);
@@ -155,6 +162,7 @@ export function PassagemServicoModal({
     setPendingReplaceIds([]);
     setPendingPayload(null);
     setPassagensRecebimento([]);
+    setObservacaoRecebimento("");
     setFluxo(null);
     onOpenChange(false);
   }
@@ -171,10 +179,11 @@ export function PassagemServicoModal({
     if (!isCompleteDatePtBr(dataDe) || !isCompleteDatePtBr(dataPara)) return null;
     const rotulo = modo === "sem" ? "Sem ocorrência" : "Com ocorrência";
     const dataSaida = dataDe.trim() || defaultDatePtBr.trim();
+    const corpoComObs = mergeTextoPassagemComObservacoesAnteriores(textoFinal, items, dataSaida);
     return {
       dataSaida,
       tipo: "Ambulância",
-      texto: `[Passagem de serviço — ${rotulo} — ${dataDe.trim()} → ${dataPara.trim()}]\n${textoFinal}`,
+      texto: `[Passagem de serviço — ${rotulo} — ${dataDe.trim()} → ${dataPara.trim()}]\n${corpoComObs}`,
       motorista: motoristaNome || undefined,
     };
   }
@@ -231,12 +240,14 @@ export function PassagemServicoModal({
 
     if (fluxo === "recebimento") {
       if (passagensRecebimento.length === 0) return;
+      const obs = observacaoRecebimento.trim();
       // Uma rubrica por cada passagem do plantão (ex.: Prado + Daniel Gomes).
       for (const p of passagensRecebimento) {
         addRecebimentoRubricaAPassagem({
           passagemId: p.id,
           motorista: motoristaNome,
           rubrica: dataUrl,
+          observacao: obs || undefined,
         });
       }
       fechar();
@@ -264,6 +275,10 @@ export function PassagemServicoModal({
   const jaRecebeu = motoristaNome
     ? motoristaJaConfirmouRecebimentoNoDia(items, dataDe, motoristaNome)
     : false;
+  const observacoesDiaAnterior = isCompleteDatePtBr(dataDe)
+    ? listObservacoesRecebimentoDiaAnterior(items, dataDe)
+    : [];
+  const blocoObservacoesAnteriores = formatBlocoObservacoesServico(observacoesDiaAnterior);
 
   return (
     <div
@@ -500,6 +515,24 @@ export function PassagemServicoModal({
                 className="w-full resize-y rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm leading-relaxed text-[hsl(var(--foreground))] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
               />
             </div>
+
+            {blocoObservacoesAnteriores ? (
+              <div className="space-y-1.5">
+                <p className="text-sm font-semibold text-[hsl(var(--foreground))]">
+                  {PASSAGEM_OBSERVACOES_SERVICO_TITULO}
+                </p>
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                  Observações do recebimento do plantão anterior — entram automaticamente nesta passagem e no
+                  PDF.
+                </p>
+                <div className="max-h-[min(28vh,12rem)] overflow-y-auto rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-3 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))] whitespace-pre-wrap">
+                  {blocoObservacoesAnteriores.replace(
+                    new RegExp(`^${PASSAGEM_OBSERVACOES_SERVICO_TITULO}\\s*`, "i"),
+                    "",
+                  )}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex shrink-0 gap-2 border-t border-[hsl(var(--border))] px-4 py-3">
@@ -559,6 +592,24 @@ export function PassagemServicoModal({
                     condições descritas, apondo a sua rubrica.
                   </p>
                 )}
+
+                <div className="space-y-1.5 pt-1">
+                  <label
+                    htmlFor={obsRecebimentoId}
+                    className="text-sm font-semibold text-[hsl(var(--foreground))]"
+                  >
+                    {PASSAGEM_OBSERVACOES_SERVICO_TITULO}
+                  </label>
+                  <textarea
+                    id={obsRecebimentoId}
+                    value={observacaoRecebimento}
+                    onChange={(e) => setObservacaoRecebimento(e.target.value)}
+                    rows={4}
+                    disabled={jaRecebeu}
+                    placeholder="Opcional — estas observações seguem na passagem de serviço do próximo dia e no PDF."
+                    className="w-full resize-y rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm leading-relaxed text-[hsl(var(--foreground))] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:opacity-60"
+                  />
+                </div>
               </div>
             )}
           </div>
