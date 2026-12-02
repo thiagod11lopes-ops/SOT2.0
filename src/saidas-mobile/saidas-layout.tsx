@@ -24,7 +24,6 @@ import {
   isPlausibleEmail,
   normalizeAccessEmail,
 } from "../lib/sotDesktopAccess";
-import { VISTORIA_ADMINISTRATIVA_SENHA_PADRAO } from "../lib/vistoriaAdminMobile";
 import { cn } from "../lib/utils";
 import { useDetalheServico } from "../context/detalhe-servico-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
@@ -151,9 +150,7 @@ export function SaidasLayout() {
   const [vistoriaMobileOpen, setVistoriaMobileOpen] = useState(false);
   const [vistoriaAdministrativaMotorista, setVistoriaAdministrativaMotorista] = useState<string | null>(null);
   const [vistoriaAdminModalOpen, setVistoriaAdminModalOpen] = useState(false);
-  const [vistoriaAdminStep, setVistoriaAdminStep] = useState<"motorista" | "senha">("motorista");
   const [vistoriaAdminMotoristaId, setVistoriaAdminMotoristaId] = useState("");
-  const [vistoriaAdminSenha, setVistoriaAdminSenha] = useState("");
   const [cadastroCredModalOpen, setCadastroCredModalOpen] = useState(false);
   const [cadastroMotorista, setCadastroMotorista] = useState("");
   const [cadastroEmail, setCadastroEmail] = useState("");
@@ -437,9 +434,7 @@ export function SaidasLayout() {
 
   function closeVistoriaAdminModal() {
     setVistoriaAdminModalOpen(false);
-    setVistoriaAdminStep("motorista");
     setVistoriaAdminMotoristaId("");
-    setVistoriaAdminSenha("");
   }
 
   function handleVistoriaAdminMotoristaOk() {
@@ -448,16 +443,6 @@ export function SaidasLayout() {
       window.alert("Selecione o motorista que será o vistoriador.");
       return;
     }
-    setVistoriaAdminStep("senha");
-    setVistoriaAdminSenha("");
-  }
-
-  function handleVistoriaAdminSenhaOk() {
-    if (vistoriaAdminSenha !== VISTORIA_ADMINISTRATIVA_SENHA_PADRAO) {
-      window.alert("Senha incorreta.");
-      return;
-    }
-    const m = vistoriaAdminMotoristaId.trim();
     setVistoriaAdministrativaMotorista(m);
     closeVistoriaAdminModal();
     setVistoriaMobileOpen(true);
@@ -669,75 +654,40 @@ export function SaidasLayout() {
               Vistoria administrativa
             </h2>
             <p className="mb-4 text-sm text-[hsl(var(--muted-foreground))]">
-              {vistoriaAdminStep === "motorista"
-                ? "Escolha o motorista que será o vistoriador nesta vistoria avulsa."
-                : "Introduza a senha para abrir o formulário."}
+              Escolha o motorista que será o vistoriador nesta vistoria avulsa.
             </p>
-            {vistoriaAdminStep === "motorista" ? (
-              <div className="space-y-3">
-                <label className="block text-sm font-medium text-[hsl(var(--foreground))]">Vistoriador (motorista)</label>
-                <select
-                  className="min-h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-base text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
-                  value={vistoriaAdminMotoristaId}
-                  onChange={(e) => setVistoriaAdminMotoristaId(e.target.value)}
-                  aria-label="Motorista vistoriador"
+            <div className="space-y-3">
+              <label className="block text-sm font-medium text-[hsl(var(--foreground))]">Vistoriador (motorista)</label>
+              <select
+                className="min-h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-base text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
+                value={vistoriaAdminMotoristaId}
+                onChange={(e) => setVistoriaAdminMotoristaId(e.target.value)}
+                aria-label="Motorista vistoriador"
+              >
+                <option value="">— Selecionar —</option>
+                {motoristasCatalogoOrdenados.map((nome) => (
+                  <option key={nome} value={nome}>
+                    {nome}
+                  </option>
+                ))}
+              </select>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  type="button"
+                  className="min-h-11 flex-1 rounded-xl border border-red-600/90 bg-red-500 font-semibold text-white"
+                  onClick={closeVistoriaAdminModal}
                 >
-                  <option value="">— Selecionar —</option>
-                  {motoristasCatalogoOrdenados.map((nome) => (
-                    <option key={nome} value={nome}>
-                      {nome}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button
-                    type="button"
-                    className="min-h-11 flex-1 rounded-xl border border-red-600/90 bg-red-500 font-semibold text-white"
-                    onClick={closeVistoriaAdminModal}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button
-                    type="button"
-                    className="min-h-11 flex-1 rounded-xl border border-emerald-600/90 bg-emerald-500 font-semibold text-white"
-                    onClick={handleVistoriaAdminMotoristaOk}
-                  >
-                    OK
-                  </Button>
-                </div>
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  className="min-h-11 flex-1 rounded-xl border border-emerald-600/90 bg-emerald-500 font-semibold text-white"
+                  onClick={handleVistoriaAdminMotoristaOk}
+                >
+                  OK
+                </Button>
               </div>
-            ) : (
-              <div className="space-y-3">
-                <label className="block text-sm font-medium text-[hsl(var(--foreground))]">Senha</label>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={vistoriaAdminSenha}
-                  onChange={(e) => setVistoriaAdminSenha(e.target.value)}
-                  className="min-h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-base text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
-                  aria-label="Senha da vistoria administrativa"
-                />
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button
-                    type="button"
-                    className="min-h-11 flex-1 rounded-xl border border-red-600/90 bg-red-500 font-semibold text-white"
-                    onClick={() => {
-                      setVistoriaAdminStep("motorista");
-                      setVistoriaAdminSenha("");
-                    }}
-                  >
-                    Voltar
-                  </Button>
-                  <Button
-                    type="button"
-                    className="min-h-11 flex-1 rounded-xl border border-emerald-600/90 bg-emerald-500 font-semibold text-white"
-                    onClick={handleVistoriaAdminSenhaOk}
-                  >
-                    OK
-                  </Button>
-                </div>
-              </div>
-            )}
+            </div>
           </div>
         </div>
       ) : null}
@@ -918,9 +868,7 @@ export function SaidasLayout() {
           onOcorrencias={() => setOcorrenciasModalOpen(true)}
           onPassagemServico={() => setPassagemServicoOpen(true)}
           onVistoriaAdministrativa={() => {
-            setVistoriaAdminStep("motorista");
             setVistoriaAdminMotoristaId("");
-            setVistoriaAdminSenha("");
             setVistoriaAdminModalOpen(true);
           }}
           onCadastroMotorista={() => {
