@@ -16,7 +16,6 @@ import {
 import type { PdfOccurrenceEntry } from "../types/pdfOccurrence";
 import {
   isPassagemServicoTexto,
-  PASSAGEM_OBSERVACOES_SERVICO_TITULO,
   passagemServicoCorpoTexto,
   stripBlocoObservacoesServico,
 } from "./passagemServico";
@@ -334,15 +333,12 @@ function drawUnlinkedOccurrenceBlock(
 
 /**
  * Corpos únicos de passagem (texto padrão sem ocorrência não se repete).
- * O bloco «Observações do serviço» sai dos corpos individuais e aparece uma vez no fim.
+ * O bloco «Observações do serviço do dia (…)» sai dos corpos individuais e aparece uma vez no fim.
  */
 function corposPassagemUnicos(entries: PdfOccurrenceEntry[]): string[] {
   const out: string[] = [];
   let blocoObs = "";
-  const obsRe = new RegExp(
-    `${PASSAGEM_OBSERVACOES_SERVICO_TITULO.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*$`,
-    "i",
-  );
+  const obsRe = /Observações do serviço(?:\s+do dia\s*\([^)]*\))?[\s\S]*$/i;
   for (const entry of entries) {
     let corpo = (passagemServicoCorpoTexto(entry.texto) || entry.texto.trim()).trim();
     if (!corpo) continue;

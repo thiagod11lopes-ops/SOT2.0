@@ -31,26 +31,36 @@ export const PASSAGEM_SERVICO_TEXTO_PREFIX = "[Passagem de serviço";
 export const PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO =
   "Passo o serviço sem anormalidades e sem ocorrências a registrar. O celular de serviço encontra-se operacional, com carga adequada e apto ao emprego. As viaturas sob minha responsabilidade foram vistoriadas e permanecem em condições de emprego, conforme a escala e as determinações vigentes.";
 
-/** Título do bloco de observações do recebimento, incluído na passagem do dia seguinte e no PDF. */
-export const PASSAGEM_OBSERVACOES_SERVICO_TITULO = "Observações do serviço";
+/** Título do campo no modal de recebimento. */
+export const PASSAGEM_OBSERVACOES_AO_RECEBER_TITULO = "Observações ao receber o serviço";
+
+/** Título legado (textos antigos) — ainda reconhecido ao limpar/extrair blocos. */
+export const PASSAGEM_OBSERVACOES_SERVICO_TITULO_LEGADO = "Observações do serviço";
+
+/** Título na passagem do dia seguinte e no PDF: «Observações do serviço do dia (dd/mm/aaaa)». */
+export function tituloObservacoesServicoDoDia(dataDiaPtBr: string): string {
+  const d = normalizeLegacyDateToPtBr(dataDiaPtBr.trim()) || dataDiaPtBr.trim();
+  return `Observações do serviço do dia (${d})`;
+}
+
+/** Regex do bloco de observações (título novo, legado ou com data). */
+const BLOCO_OBSERVACOES_SERVICO_RE =
+  /(?:\n\s*)?Observações do serviço(?:\s+do dia\s*\([^)]*\))?[\s\S]*$/i;
 
 export type ObservacaoRecebimentoPassagem = {
   motorista: string;
   observacao: string;
 };
 
-/** Remove um bloco «Observações do serviço» eventualmente já presente no texto. */
+/** Remove um bloco de observações do serviço eventualmente já presente no texto. */
 export function stripBlocoObservacoesServico(texto: string): string {
-  const re = new RegExp(
-    `(?:\\n\\s*)?${PASSAGEM_OBSERVACOES_SERVICO_TITULO.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*$`,
-    "i",
-  );
-  return texto.replace(re, "").trimEnd();
+  return texto.replace(BLOCO_OBSERVACOES_SERVICO_RE, "").trimEnd();
 }
 
 /** Formata observações do recebimento anterior para a passagem / PDF. */
 export function formatBlocoObservacoesServico(
   observacoes: readonly ObservacaoRecebimentoPassagem[],
+  dataDiaPtBr: string,
 ): string {
   const valid = observacoes
     .map((o) => ({
@@ -65,7 +75,7 @@ export function formatBlocoObservacoesServico(
       return `${lista}${o.observacao}`;
     })
     .join("\n\n");
-  return `${PASSAGEM_OBSERVACOES_SERVICO_TITULO}\n${body}`;
+  return `${tituloObservacoesServicoDoDia(dataDiaPtBr)}\n${body}`;
 }
 
 /**
@@ -75,11 +85,11 @@ export function formatBlocoObservacoesServico(
 export function listObservacoesRecebimentoDiaAnterior(
   items: readonly UnlinkedDepartureOccurrence[],
   dataDePtBr: string,
-): ObservacaoRecebimentoPassagem[] {
+): { observacoes: ObservacaoRecebimentoPassagem[]; dataDiaAnteriorPtBr: string | null } {
   const de = normalizeLegacyDateToPtBr(dataDePtBr.trim());
-  if (!de) return [];
+  if (!de) return { observacoes: [], dataDiaAnteriorPtBr: null };
   const deAnterior = addDaysPtBr(de, -1);
-  if (!deAnterior) return [];
+  if (!deAnterior) return { observacoes: [], dataDiaAnteriorPtBr: null };
   const passagens = listPassagensServicoDoDia(items, deAnterior);
   const out: ObservacaoRecebimentoPassagem[] = [];
   const seen = new Set<string>();
@@ -94,7 +104,7 @@ export function listObservacoesRecebimentoDiaAnterior(
       out.push({ motorista, observacao });
     }
   }
-  return out;
+  return { observacoes: out, dataDiaAnteriorPtBr: deAnterior };
 }
 
 /** Junta o texto da passagem com o bloco de observações do recebimento do dia anterior. */
@@ -104,9 +114,12 @@ export function mergeTextoPassagemComObservacoesAnteriores(
   dataDePtBr: string,
 ): string {
   const base = stripBlocoObservacoesServico(textoPassagem.trim());
-  const bloco = formatBlocoObservacoesServico(
-    listObservacoesRecebimentoDiaAnterior(items, dataDePtBr),
+  const { observacoes, dataDiaAnteriorPtBr } = listObservacoesRecebimentoDiaAnterior(
+    items,
+    dataDePtBr,
   );
+  if (!dataDiaAnteriorPtBr) return base;
+  const bloco = formatBlocoObservacoesServico(observacoes, dataDiaAnteriorPtBr);
   if (!bloco) return base;
   if (!base) return bloco;
   return `${base}\n\n${bloco}`;

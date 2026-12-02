@@ -22,9 +22,10 @@ import {
   mergeTextoPassagemComObservacoesAnteriores,
   motoristaJaConfirmouRecebimentoNoDia,
   passagemServicoCorpoTexto,
-  PASSAGEM_OBSERVACOES_SERVICO_TITULO,
+  PASSAGEM_OBSERVACOES_AO_RECEBER_TITULO,
   PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO,
   resolvePassagemPapelEscala,
+  tituloObservacoesServicoDoDia,
   type PassagemPapelEscala,
 } from "../lib/passagemServico";
 import { isRubricaImageDataUrl } from "../lib/rubricaDrawing";
@@ -275,10 +276,20 @@ export function PassagemServicoModal({
   const jaRecebeu = motoristaNome
     ? motoristaJaConfirmouRecebimentoNoDia(items, dataDe, motoristaNome)
     : false;
-  const observacoesDiaAnterior = isCompleteDatePtBr(dataDe)
+  const observacoesAnterioresInfo = isCompleteDatePtBr(dataDe)
     ? listObservacoesRecebimentoDiaAnterior(items, dataDe)
-    : [];
-  const blocoObservacoesAnteriores = formatBlocoObservacoesServico(observacoesDiaAnterior);
+    : { observacoes: [], dataDiaAnteriorPtBr: null as string | null };
+  const blocoObservacoesAnteriores =
+    observacoesAnterioresInfo.dataDiaAnteriorPtBr != null
+      ? formatBlocoObservacoesServico(
+          observacoesAnterioresInfo.observacoes,
+          observacoesAnterioresInfo.dataDiaAnteriorPtBr,
+        )
+      : "";
+  const tituloObsPassagem =
+    observacoesAnterioresInfo.dataDiaAnteriorPtBr != null
+      ? tituloObservacoesServicoDoDia(observacoesAnterioresInfo.dataDiaAnteriorPtBr)
+      : "";
 
   return (
     <div
@@ -519,15 +530,18 @@ export function PassagemServicoModal({
             {blocoObservacoesAnteriores ? (
               <div className="space-y-1.5">
                 <p className="text-sm font-semibold text-[hsl(var(--foreground))]">
-                  {PASSAGEM_OBSERVACOES_SERVICO_TITULO}
+                  {tituloObsPassagem}
                 </p>
                 <p className="text-xs text-[hsl(var(--muted-foreground))]">
                   Observações do recebimento do plantão anterior — entram automaticamente nesta passagem e no
-                  PDF.
+                  PDF, para leitura de quem recebe.
                 </p>
                 <div className="max-h-[min(28vh,12rem)] overflow-y-auto rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-3 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))] whitespace-pre-wrap">
                   {blocoObservacoesAnteriores.replace(
-                    new RegExp(`^${PASSAGEM_OBSERVACOES_SERVICO_TITULO}\\s*`, "i"),
+                    new RegExp(
+                      `^${tituloObsPassagem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`,
+                      "i",
+                    ),
                     "",
                   )}
                 </div>
@@ -598,7 +612,7 @@ export function PassagemServicoModal({
                     htmlFor={obsRecebimentoId}
                     className="text-sm font-semibold text-[hsl(var(--foreground))]"
                   >
-                    {PASSAGEM_OBSERVACOES_SERVICO_TITULO}
+                    {PASSAGEM_OBSERVACOES_AO_RECEBER_TITULO}
                   </label>
                   <textarea
                     id={obsRecebimentoId}
@@ -606,7 +620,7 @@ export function PassagemServicoModal({
                     onChange={(e) => setObservacaoRecebimento(e.target.value)}
                     rows={4}
                     disabled={jaRecebeu}
-                    placeholder="Opcional — estas observações seguem na passagem de serviço do próximo dia e no PDF."
+                    placeholder="Opcional — no próximo dia aparecem como «Observações do serviço do dia (dd/mm/aaaa)» na passagem e no PDF."
                     className="w-full resize-y rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm leading-relaxed text-[hsl(var(--foreground))] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:opacity-60"
                   />
                 </div>
