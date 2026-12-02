@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ensureFirebaseAuth } from "../lib/firebase/auth";
 import { isFirebaseConfigured } from "../lib/firebase/config";
 import { SOT_STATE_DOC, setSotStateDocWithRetry, subscribeSotStateDoc } from "../lib/firebase/sotStateFirestore";
 import { idbGetJson, idbSetJson } from "../lib/indexedDb";
@@ -24,7 +25,35 @@ import {
 } from "../lib/novaOcorrenciaAvisos";
 import { useSyncPreference } from "./sync-preference-context";
 
-const SUPPRESS_REMOTE_MS = 4000;
+const SUPPRESS_REMOTE_MS = 5000;
+
+/** Une avisos locais e remotos por id — não perde pendentes ao refrescar. */
+function mergeNovaOcorrenciaAvisosDocs(
+  local: NovaOcorrenciaAvisosDoc,
+  remote: NovaOcorrenciaAvisosDoc,
+): NovaOcorrenciaAvisosDoc {
+  const byId = new Map<string, NovaOcorrenciaAviso>();
+  for (const a of remote.items) byId.set(a.id, a);
+  for (const a of local.items) {
+    const prev = byId.get(a.id);
+    if (!prev) {
+      byId.set(a.id, a);
+      continue;
+    }
+    byId.set(a.id, {
+      ...prev,
+      ...a,
+      description: a.description || prev.description,
+      placa: a.placa || prev.placa,
+      sourceId: a.sourceId || prev.sourceId,
+      createdAt: Math.max(a.createdAt || 0, prev.createdAt || 0),
+      dismissed: Boolean(a.dismissed || prev.dismissed),
+      aceitouPorLogin: a.aceitouPorLogin || prev.aceitouPorLogin,
+      aceitouEm: Math.max(a.aceitouEm || 0, prev.aceitouEm || 0),
+    });
+  }
+  return normalizeNovaOcorrenciaAvisosDoc({ items: [...byId.values()] });
+}
 
 type Value = {
   doc: NovaOcorrenciaAvisosDoc;
@@ -56,7 +85,6 @@ const Ctx = createContext<Value | null>(null);
 export function NovaOcorrenciaAvisosProvider({ children }: { children: ReactNode }) {
   const [doc, setDoc] = useState<NovaOcorrenciaAvisosDoc>({ items: [] });
   const [ready, setReady] = useState(false);
-  const applyingRemoteRef = useRef(false);
   const suppressRemoteUntilRef = useRef(0);
   const docRef = useRef(doc);
   docRef.current = doc;
@@ -67,12 +95,14 @@ export function NovaOcorrenciaAvisosProvider({ children }: { children: ReactNode
     suppressRemoteUntilRef.current = Date.now() + SUPPRESS_REMOTE_MS;
   }, []);
 
-  const persist = useCallback(
+  const persistLocal = useCallback((next: NovaOcorrenciaAvisosDoc) => {
+    docRef.current = next;
+    void idbSetJson(NOVA_OCORRENCIA_AVISOS_IDB_KEY, next);
+  }, []);
+
+  const persistCloud = useCallback(
     (next: NovaOcorrenciaAvisosDoc) => {
-      docRef.current = next;
-      void idbSetJson(NOVA_OCORRENCIA_AVISOS_IDB_KEY, next);
       if (!useCloud) return;
-      applyingRemoteRef.current = false;
       void setSotStateDocWithRetry(SOT_STATE_DOC.novaOcorrenciaAvisos, next).catch((e) => {
         console.error("[SOT] Gravar avisos de nova ocorrência:", e);
       });
@@ -80,9 +110,20 @@ export function NovaOcorrenciaAvisosProvider({ children }: { children: ReactNode
     [useCloud],
   );
 
+  const persist = useCallback(
+    (next: NovaOcorrenciaAvisosDoc) => {
+      persistLocal(next);
+      persistCloud(next);
+    },
+    [persistLocal, persistCloud],
+  );
+
+  /** IndexedDB primeiro: após F5 os avisos pendentes aparecem logo. */
   useEffect(() => {
     void idbGetJson<unknown>(NOVA_OCORRENCIA_AVISOS_IDB_KEY).then((raw) => {
-      setDoc(normalizeNovaOcorrenciaAvisosDoc(raw));
+      const local = normalizeNovaOcorrenciaAvisosDoc(raw);
+      setDoc(local);
+      docRef.current = local;
       setReady(true);
     });
   }, []);
@@ -90,38 +131,56 @@ export function NovaOcorrenciaAvisosProvider({ children }: { children: ReactNode
   useEffect(() => {
     if (!useCloud || !ready) return;
     let cancelled = false;
-    const unsub = subscribeSotStateDoc(
-      SOT_STATE_DOC.novaOcorrenciaAvisos,
-      (payload) => {
+    let unsub: (() => void) | undefined;
+    void (async () => {
+      try {
+        await ensureFirebaseAuth();
         if (cancelled) return;
-        if (Date.now() < suppressRemoteUntilRef.current) return;
-        applyingRemoteRef.current = true;
-        const incoming = normalizeNovaOcorrenciaAvisosDoc(payload);
-        setDoc(incoming);
-        void idbSetJson(NOVA_OCORRENCIA_AVISOS_IDB_KEY, incoming);
-      },
-      (err) => console.error("[SOT] Firestore avisos nova ocorrência:", err),
-    );
+        unsub = subscribeSotStateDoc(
+          SOT_STATE_DOC.novaOcorrenciaAvisos,
+          (payload) => {
+            if (cancelled) return;
+            if (Date.now() < suppressRemoteUntilRef.current) return;
+
+            // Documento ainda inexistente na nuvem: não apagar o local; reenviar se houver itens.
+            if (payload === null) {
+              const local = docRef.current;
+              if (local.items.length > 0) {
+                persistCloud(local);
+              }
+              return;
+            }
+
+            const remote = normalizeNovaOcorrenciaAvisosDoc(payload);
+            const local = docRef.current;
+            const merged = mergeNovaOcorrenciaAvisosDocs(local, remote);
+
+            // Remoto vazio mas local com pendentes → manter local e gravar na nuvem.
+            if (remote.items.length === 0 && listAvisosPendentes(local).length > 0) {
+              persistCloud(local);
+              return;
+            }
+
+            setDoc(merged);
+            persistLocal(merged);
+
+            // Se o merge trouxe itens só locais, sincroniza de volta.
+            if (merged.items.length > remote.items.length) {
+              persistCloud(merged);
+            }
+          },
+          (err) => console.error("[SOT] Firestore avisos nova ocorrência:", err),
+          { ignoreCachedSnapshotWhenOnline: true },
+        );
+      } catch (e) {
+        console.error("[SOT] Firebase auth (avisos nova ocorrência):", e);
+      }
+    })();
     return () => {
       cancelled = true;
-      unsub();
+      unsub?.();
     };
-  }, [useCloud, ready]);
-
-  useEffect(() => {
-    if (!ready || !useCloud) return;
-    if (applyingRemoteRef.current) {
-      applyingRemoteRef.current = false;
-      return;
-    }
-    if (Date.now() < suppressRemoteUntilRef.current) return;
-    const t = window.setTimeout(() => {
-      void setSotStateDocWithRetry(SOT_STATE_DOC.novaOcorrenciaAvisos, docRef.current).catch((e) => {
-        console.error("[SOT] Sync avisos nova ocorrência:", e);
-      });
-    }, 150);
-    return () => window.clearTimeout(t);
-  }, [doc, ready, useCloud]);
+  }, [useCloud, ready, persistCloud, persistLocal]);
 
   const pushAviso = useCallback(
     (args: {
