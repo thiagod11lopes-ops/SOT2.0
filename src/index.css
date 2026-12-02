@@ -533,17 +533,17 @@ body {
 @keyframes home-nova-ocorrencia-blink {
   0%,
   45% {
-    background-color: rgb(249 115 22 / 0.92);
+    background-color: rgb(249 115 22 / 0.94);
     border-color: rgb(234 88 12 / 1);
     color: rgb(255 255 255);
-    box-shadow: 0 0 0 1px rgb(234 88 12 / 0.55);
+    box-shadow: 0 8px 22px rgb(234 88 12 / 0.28);
   }
   55%,
   100% {
-    background-color: rgb(255 247 237 / 0.95);
-    border-color: rgb(251 146 60 / 0.85);
+    background-color: rgb(255 247 237 / 0.98);
+    border-color: rgb(251 146 60 / 0.75);
     color: rgb(154 52 18);
-    box-shadow: none;
+    box-shadow: 0 4px 14px rgb(234 88 12 / 0.1);
   }
 }
 
@@ -552,9 +552,22 @@ body {
 }
 
 .home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-label,
-.home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-text,
-.home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-meta {
+.home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-text {
   color: inherit;
+}
+
+.home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-icon {
+  background-color: rgb(255 255 255 / 0.18);
+  color: inherit;
+}
+
+.home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-meta {
+  background-color: rgb(255 255 255 / 0.2);
+  color: inherit;
+}
+
+.home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-text {
+  opacity: 0.96;
 }
 
 /* Detalhe de Serviço (bloqueado): coluna do dia em alerta (total de «S» diferente de 2). */

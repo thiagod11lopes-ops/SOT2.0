@@ -1034,23 +1034,34 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
                 key={a.id}
                 type="button"
                 className={cn(
-                  "home-nova-ocorrencia-blink w-full rounded-xl border px-4 py-3 text-left",
+                  "home-nova-ocorrencia-blink group w-full rounded-2xl border px-4 py-3.5 text-left transition-[transform,filter] duration-200 hover:brightness-[1.03] active:scale-[0.995]",
                   departuresTableShadowClass,
                 )}
                 onClick={() => setNovaOcorrenciaModalOpen(true)}
                 aria-label={`Nova ocorrência: ${a.description}`}
               >
-                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className="home-nova-ocorrencia-blink-label inline-flex items-center gap-1.5 text-sm font-bold">
-                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-                    Nova ocorrência
+                <span className="flex items-start gap-3">
+                  <span
+                    className="home-nova-ocorrencia-blink-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                    aria-hidden
+                  >
+                    <AlertTriangle className="h-4.5 w-4.5 h-[1.15rem] w-[1.15rem]" />
                   </span>
-                  <span className="home-nova-ocorrencia-blink-text text-sm font-medium whitespace-pre-wrap">
-                    {a.description}
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="home-nova-ocorrencia-blink-label text-[11px] font-semibold uppercase tracking-[0.14em]">
+                        Nova ocorrência
+                      </span>
+                      {a.placa ? (
+                        <span className="home-nova-ocorrencia-blink-meta inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide">
+                          {a.placa}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="home-nova-ocorrencia-blink-text block text-[0.95rem] font-medium leading-snug tracking-[-0.01em] line-clamp-3 whitespace-pre-wrap">
+                      {a.description}
+                    </span>
                   </span>
-                  {a.placa ? (
-                    <span className="home-nova-ocorrencia-blink-meta font-mono text-xs">{a.placa}</span>
-                  ) : null}
                 </span>
               </button>
             ))}
