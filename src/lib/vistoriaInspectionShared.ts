@@ -565,6 +565,30 @@ export function resolveViaturasParaMotoristaEscala(
   );
 }
 
+/**
+ * Viaturas do motorista na escala + as cedidas nesse dia por quem ficou com X no «S»
+ * (`servicoSubstituicoesByDay` no Detalhe de Serviço). Vínculos permanentes não mudam.
+ */
+export function resolveViaturasParaMotoristaEscalaNoDia(
+  escalaMotorista: string,
+  viaturasPorMotorista: ReadonlyMap<string, string[]>,
+  substituicoesDoDia: readonly { fromMotorista: string; toMotorista: string }[] | null | undefined,
+): string[] {
+  const own = resolveViaturasParaMotoristaEscala(escalaMotorista, viaturasPorMotorista);
+  if (!substituicoesDoDia?.length) return own;
+  const toKey = normalizeDriverKey(escalaMotorista);
+  if (!toKey) return own;
+  const extras: string[] = [];
+  for (const sub of substituicoesDoDia) {
+    if (normalizeDriverKey(sub.toMotorista) !== toKey) continue;
+    extras.push(...resolveViaturasParaMotoristaEscala(sub.fromMotorista, viaturasPorMotorista));
+  }
+  if (extras.length === 0) return own;
+  return [...new Set([...own, ...extras].map((p) => p.trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, "pt-BR"),
+  );
+}
+
 export function readVistoriaAssignments(): VistoriaAssignment[] {
   ensureVistoriaCloudStateSyncStarted();
   const parsed = getVistoriaCloudState().assignments;

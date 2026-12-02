@@ -31,7 +31,11 @@ import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context"
 import { listMotoristasComServicoOuRotinaNoDia } from "../lib/detalheServicoDayMarkers";
 import { resolveBloqueioRegistroPorPassagemPendente } from "../lib/passagemServico";
 import { getVistoriaCloudState, subscribeVistoriaCloudStateChange } from "../lib/vistoriaCloudState";
-import { normalizeDriverKey, nomesMotoristaVistoriaEquivalentes, resolveViaturasParaMotoristaEscala } from "../lib/vistoriaInspectionShared";
+import {
+  normalizeDriverKey,
+  nomesMotoristaVistoriaEquivalentes,
+  resolveViaturasParaMotoristaEscalaNoDia,
+} from "../lib/vistoriaInspectionShared";
 import {
   clearPushSubscription,
   ensurePushSubscription,
@@ -601,7 +605,11 @@ export function SaidasLayout() {
               if (!map.has(key)) map.set(key, []);
               map.get(key)!.push(a.viatura);
             }
-            const viaturasEsperadas = resolveViaturasParaMotoristaEscala(motorista, map);
+            const viaturasEsperadas = resolveViaturasParaMotoristaEscalaNoDia(
+              motorista,
+              map,
+              detalheServicoBundle?.servicoSubstituicoesByDay?.[dayIso],
+            );
             if (viaturasEsperadas.length > 0) {
               const vistoriadas = viaturasEsperadas.filter((v) =>
                 cloud.inspections.some(

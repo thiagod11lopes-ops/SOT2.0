@@ -571,6 +571,45 @@ type IntervaloMinimoModalState = {
   dataMinimaPermitida: Date;
 };
 
+type SubstituicaoServicoModalState = {
+  fromRowId: string;
+  dayKey: string;
+  fromMotorista: string;
+  crossedValue: string;
+};
+
+function serializeDayCellTokens(tokens: DayCellToken[]): string {
+  return tokens
+    .map((t) => (t.crossed ? `${CROSSED_TOKEN_PREFIX}${t.token}` : t.token))
+    .join(" ");
+}
+
+function ensureActiveServicoToken(raw: string): string {
+  const tokens = parseDayCellTokens(raw);
+  if (tokens.some((t) => !t.crossed && t.token === "S")) return serializeDayCellTokens(tokens);
+  return serializeDayCellTokens([...tokens, { token: "S", crossed: false }]);
+}
+
+function removeActiveServicoToken(raw: string): string {
+  return serializeDayCellTokens(
+    parseDayCellTokens(raw).filter((t) => !(!t.crossed && t.token === "S")),
+  );
+}
+
+function findSheetRowIdByMotorista(
+  sheet: DetalheServicoSheetSnapshot,
+  motoristaNome: string,
+): string | null {
+  const alvo = normalizeDetalheMotoristaKey(motoristaNome);
+  if (!alvo) return null;
+  for (const rowId of sheet.rows) {
+    const nome = String(sheet.cells[rowId]?.[KEY_MOTORISTA] ?? "").trim();
+    if (!nome) continue;
+    if (normalizeDetalheMotoristaKey(nome) === alvo) return rowId;
+  }
+  return null;
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el) return false;
@@ -604,6 +643,9 @@ export function DetalheServicoSheet() {
   /** `true` = grelha atual (alterações, X vermelho, etc.). `false` = snapshot antes do primeiro X no mês (se existir). */
   const [mostrarAlteracoesAposX, setMostrarAlteracoesAposX] = useState(false);
   const [intervaloModal, setIntervaloModal] = useState<IntervaloMinimoModalState | null>(null);
+  const [substituicaoModal, setSubstituicaoModal] = useState<SubstituicaoServicoModalState | null>(
+    null,
+  );
   const [feriasModalOpen, setFeriasModalOpen] = useState(false);
   const [tornarOriginalModalOpen, setTornarOriginalModalOpen] = useState(false);
 
@@ -1164,41 +1206,96 @@ export function DetalheServicoSheet() {
   const onDayCellDoubleClickToggleCrossed = useCallback((rowId: string, key: string) => {
     if (!tableEditableRef.current) return;
     if (viewingOriginalRef.current) return;
+    const mk = monthYearRef.current;
+    const prevSheet = normalizeLoadedSheet(bundleRef.current.sheets[mk] ?? null);
+    const current = prevSheet.cells[rowId]?.[key] ?? "";
+    const toggled = toggleCrossedSingleServicoToken(current);
+    if (toggled === null) return;
+
+    const tokens = parseDayCellTokens(current);
+    const only = tokens.length === 1 ? tokens[0] : null;
+    if (!only) return;
+
+    const applyingCross =
+      !only.crossed &&
+      (only.token === "S" || only.token === "RO") &&
+      toggled.toUpperCase().startsWith(CROSSED_TOKEN_PREFIX);
+    const removingCross =
+      only.crossed &&
+      (only.token === "S" || only.token === "RO") &&
+      !toggled.toUpperCase().startsWith(CROSSED_TOKEN_PREFIX);
+
+    // X no «S»: escolher quem assume o serviço e as viaturas (vistoria do dia).
+    if (applyingCross && only.token === "S") {
+      const fromMotorista = String(prevSheet.cells[rowId]?.[KEY_MOTORISTA] ?? "").trim();
+      if (!fromMotorista) {
+        window.alert("Informe o nome do motorista na linha antes de marcar o X no S.");
+        return;
+      }
+      setSubstituicaoModal({
+        fromRowId: rowId,
+        dayKey: key,
+        fromMotorista,
+        crossedValue: toggled,
+      });
+      return;
+    }
+
     setBundle((b) => {
-      const mk = monthYearRef.current;
-      const prevSheet = normalizeLoadedSheet(b.sheets[mk] ?? null);
-      const current = prevSheet.cells[rowId]?.[key] ?? "";
-      const toggled = toggleCrossedSingleServicoToken(current);
-      if (toggled === null) return b;
-
-      const tokens = parseDayCellTokens(current);
-      const only = tokens.length === 1 ? tokens[0] : null;
-      const applyingCross =
-        Boolean(only) &&
-        !only!.crossed &&
-        (only!.token === "S" || only!.token === "RO") &&
-        toggled.toUpperCase().startsWith(CROSSED_TOKEN_PREFIX);
-
+      const sheet = normalizeLoadedSheet(b.sheets[mk] ?? null);
       let nextOriginal = b.originalSheetBeforeFirstXByMonth;
       if (applyingCross && !nextOriginal?.[mk]) {
-        nextOriginal = { ...(nextOriginal ?? {}), [mk]: cloneSheet(prevSheet) };
+        nextOriginal = { ...(nextOriginal ?? {}), [mk]: cloneSheet(sheet) };
       }
 
       const nextCells = {
-        ...prevSheet.cells,
-        [rowId]: { ...(prevSheet.cells[rowId] ?? {}), [key]: toggled },
+        ...sheet.cells,
+        [rowId]: { ...(sheet.cells[rowId] ?? {}), [key]: toggled },
       };
+
+      let nextSubs = b.servicoSubstituicoesByDay;
+      if (removingCross && only.token === "S") {
+        const fromNome = String(sheet.cells[rowId]?.[KEY_MOTORISTA] ?? "").trim();
+        const fromKey = normalizeDetalheMotoristaKey(fromNome);
+        const daySubs = nextSubs?.[key] ?? [];
+        const removed = daySubs.filter(
+          (s) => normalizeDetalheMotoristaKey(s.fromMotorista) === fromKey,
+        );
+        if (removed.length > 0) {
+          for (const sub of removed) {
+            const toRowId = findSheetRowIdByMotorista(sheet, sub.toMotorista);
+            if (!toRowId) continue;
+            const toRaw = nextCells[toRowId]?.[key] ?? sheet.cells[toRowId]?.[key] ?? "";
+            nextCells[toRowId] = {
+              ...(nextCells[toRowId] ?? sheet.cells[toRowId] ?? {}),
+              [key]: removeActiveServicoToken(toRaw),
+            };
+          }
+          const kept = daySubs.filter(
+            (s) => normalizeDetalheMotoristaKey(s.fromMotorista) !== fromKey,
+          );
+          nextSubs = { ...(nextSubs ?? {}) };
+          if (kept.length > 0) nextSubs[key] = kept;
+          else {
+            delete nextSubs[key];
+            if (Object.keys(nextSubs).length === 0) nextSubs = undefined;
+          }
+        }
+      }
 
       return {
         ...b,
         version: 1,
-        sheets: { ...b.sheets, [mk]: { rows: prevSheet.rows, cells: nextCells } },
+        sheets: { ...b.sheets, [mk]: { rows: sheet.rows, cells: nextCells } },
         ...(nextOriginal !== b.originalSheetBeforeFirstXByMonth
           ? { originalSheetBeforeFirstXByMonth: nextOriginal }
           : {}),
+        ...(nextSubs !== b.servicoSubstituicoesByDay
+          ? { servicoSubstituicoesByDay: nextSubs }
+          : {}),
       };
     });
-  }, []);
+  }, [setBundle]);
 
   const handleDayCellChange = useCallback(
     (rowId: string, key: string, dayMeta: DayMeta, value: string) => {
@@ -1269,6 +1366,77 @@ export function DetalheServicoSheet() {
     setCellValue(intervaloModal.rowId, intervaloModal.key, intervaloModal.nextValue);
     setIntervaloModal(null);
   }, [intervaloModal, setCellValue]);
+
+  const substituicaoCandidatos = useMemo(() => {
+    if (!substituicaoModal) return [];
+    const sheet = sheetLive;
+    const dayKey = substituicaoModal.dayKey;
+    const fromKey = normalizeDetalheMotoristaKey(substituicaoModal.fromMotorista);
+    const seen = new Set<string>();
+    const out: { rowId: string; motorista: string; temS: boolean }[] = [];
+    for (const rowId of sheet.rows) {
+      const motorista = String(sheet.cells[rowId]?.[KEY_MOTORISTA] ?? "").trim();
+      if (!motorista) continue;
+      const nk = normalizeDetalheMotoristaKey(motorista);
+      if (!nk || nk === fromKey || seen.has(nk)) continue;
+      seen.add(nk);
+      const temS = cellContainsServicoToken(sheet.cells[rowId]?.[dayKey] ?? "");
+      out.push({ rowId, motorista, temS });
+    }
+    return out.sort((a, b) => {
+      if (a.temS !== b.temS) return a.temS ? 1 : -1;
+      return a.motorista.localeCompare(b.motorista, "pt-BR");
+    });
+  }, [substituicaoModal, sheetLive]);
+
+  const closeSubstituicaoModal = useCallback(() => setSubstituicaoModal(null), []);
+
+  const confirmSubstituicaoModal = useCallback(
+    (toRowId: string, toMotorista: string) => {
+      if (!substituicaoModal) return;
+      const { fromRowId, dayKey, fromMotorista, crossedValue } = substituicaoModal;
+      const mk = monthYearRef.current;
+
+      setBundle((b) => {
+        const sheet = normalizeLoadedSheet(b.sheets[mk] ?? null);
+        let nextOriginal = b.originalSheetBeforeFirstXByMonth;
+        if (!nextOriginal?.[mk]) {
+          nextOriginal = { ...(nextOriginal ?? {}), [mk]: cloneSheet(sheet) };
+        }
+
+        const toRaw = sheet.cells[toRowId]?.[dayKey] ?? "";
+        const nextCells = {
+          ...sheet.cells,
+          [fromRowId]: { ...(sheet.cells[fromRowId] ?? {}), [dayKey]: crossedValue },
+          [toRowId]: {
+            ...(sheet.cells[toRowId] ?? {}),
+            [dayKey]: ensureActiveServicoToken(toRaw),
+          },
+        };
+
+        const prevDaySubs = b.servicoSubstituicoesByDay?.[dayKey] ?? [];
+        const fromKey = normalizeDetalheMotoristaKey(fromMotorista);
+        const filtered = prevDaySubs.filter(
+          (s) => normalizeDetalheMotoristaKey(s.fromMotorista) !== fromKey,
+        );
+        const nextDaySubs = [...filtered, { fromMotorista, toMotorista }];
+        const nextSubs = {
+          ...(b.servicoSubstituicoesByDay ?? {}),
+          [dayKey]: nextDaySubs,
+        };
+
+        return {
+          ...b,
+          version: 1,
+          sheets: { ...b.sheets, [mk]: { rows: sheet.rows, cells: nextCells } },
+          originalSheetBeforeFirstXByMonth: nextOriginal,
+          servicoSubstituicoesByDay: nextSubs,
+        };
+      });
+      setSubstituicaoModal(null);
+    },
+    [substituicaoModal, setBundle],
+  );
 
   /** colIndex 0 = Motorista; 1..days.length = dias; se edição ativa: +1,+2,+3 = carga horária, nº serviços, nº rotinas */
   const focusSheetCell = useCallback((rowIndex: number, colIndex: number) => {
@@ -2534,6 +2702,85 @@ export function DetalheServicoSheet() {
         feriasForMonth={feriasForMonth}
         onSave={applyFeriasSave}
       />
+
+      {substituicaoModal &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[260] flex items-center justify-center bg-black/60 px-4 py-6 backdrop-blur-[3px]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detalhe-servico-substituicao-title"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeSubstituicaoModal();
+            }}
+          >
+            <div
+              className="flex max-h-[min(36rem,90vh)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-[0_24px_70px_rgba(10,10,40,0.45)]"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="border-b border-[hsl(var(--border))] px-5 py-4">
+                <h3
+                  id="detalhe-servico-substituicao-title"
+                  className="text-base font-semibold text-[hsl(var(--foreground))]"
+                >
+                  Quem assume o serviço?
+                </h3>
+                <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
+                  <strong>{substituicaoModal.fromMotorista}</strong> fica com X no S em{" "}
+                  <strong>{formatIsoDatePtBr(substituicaoModal.dayKey)}</strong>. O escolhido recebe{" "}
+                  <strong>S</strong> e assume as viaturas dele para vistoria neste dia.
+                </p>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+                {substituicaoCandidatos.length === 0 ? (
+                  <p className="px-2 py-4 text-sm text-[hsl(var(--muted-foreground))]">
+                    Não há outros motoristas na grelha para assumir o serviço.
+                  </p>
+                ) : (
+                  <ul className="space-y-1" role="listbox" aria-label="Motoristas para substituição">
+                    {substituicaoCandidatos.map(({ rowId, motorista, temS }) => (
+                      <li key={rowId}>
+                        <button
+                          type="button"
+                          disabled={temS}
+                          aria-disabled={temS}
+                          title={
+                            temS
+                              ? "Já possui S neste dia — não pode ser selecionado"
+                              : `Assumir no lugar de ${substituicaoModal.fromMotorista}`
+                          }
+                          className={cn(
+                            "flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
+                            temS
+                              ? "cursor-not-allowed opacity-40"
+                              : "hover:bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]",
+                          )}
+                          onClick={() => {
+                            if (temS) return;
+                            confirmSubstituicaoModal(rowId, motorista);
+                          }}
+                        >
+                          <span className="font-medium">{motorista}</span>
+                          {temS ? (
+                            <span className="ml-auto text-xs text-[hsl(var(--muted-foreground))]">
+                              Já tem S
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="flex justify-end border-t border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.12)] px-5 py-4">
+                <Button type="button" variant="outline" onClick={closeSubstituicaoModal}>
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {intervaloModal &&
         createPortal(

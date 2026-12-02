@@ -26,6 +26,15 @@ export type DetalheServicoPortraitRow = {
   retem: string;
 };
 
+/**
+ * Substituição de serviço num dia: quem ficou com X no «S» cede as viaturas
+ * (só para vistoria nesse dia) a quem entrou com «S» no lugar.
+ */
+export type DetalheServicoSubstituicaoDia = {
+  fromMotorista: string;
+  toMotorista: string;
+};
+
 export type DetalheServicoBundle = {
   version: 1;
   sheets: Record<string, DetalheServicoSheetSnapshot>;
@@ -40,6 +49,11 @@ export type DetalheServicoBundle = {
   originalSheetBeforeFirstXByMonth?: Record<string, DetalheServicoSheetSnapshot>;
   /** Modo retrato por mês: chave da data (`YYYY-MM-DD`) -> Motorista 1, Motorista 2 e Retém. */
   portraitByMonth?: Record<string, Record<string, DetalheServicoPortraitRow>>;
+  /**
+   * Por data ISO (`YYYY-MM-DD`): trocas de serviço (X → substituto com S).
+   * Usado na vistoria desse dia; não altera os vínculos permanentes.
+   */
+  servicoSubstituicoesByDay?: Record<string, DetalheServicoSubstituicaoDia[]>;
 };
 
 const IDB_KEY = "sot-detalhe-servico-bundle-v2";
@@ -152,6 +166,28 @@ function normalizePortraitByMonth(
   return out;
 }
 
+function normalizeServicoSubstituicoesByDay(
+  raw: unknown,
+): Record<string, DetalheServicoSubstituicaoDia[]> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, DetalheServicoSubstituicaoDia[]> = {};
+  for (const [iso, listRaw] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
+    if (!Array.isArray(listRaw)) continue;
+    const list: DetalheServicoSubstituicaoDia[] = [];
+    for (const item of listRaw) {
+      if (!item || typeof item !== "object") continue;
+      const o = item as Record<string, unknown>;
+      const fromMotorista = typeof o.fromMotorista === "string" ? o.fromMotorista.trim() : "";
+      const toMotorista = typeof o.toMotorista === "string" ? o.toMotorista.trim() : "";
+      if (!fromMotorista || !toMotorista) continue;
+      list.push({ fromMotorista, toMotorista });
+    }
+    if (list.length > 0) out[iso] = list;
+  }
+  return out;
+}
+
 /** Normaliza payload vindo do Firestore ou de JSON local. */
 export function normalizeDetalheServicoBundle(raw: unknown): DetalheServicoBundle {
   if (!raw || typeof raw !== "object") return emptyDetalheServicoBundle();
@@ -172,6 +208,7 @@ export function normalizeDetalheServicoBundle(raw: unknown): DetalheServicoBundl
   const columnGrayByMonth = normalizeColumnGrayMap(o.columnGrayByMonth);
   const feriasByMonth = migrateFeriasByMonthKeys(normalizeFeriasByMonth(o.feriasByMonth));
   const portraitByMonth = normalizePortraitByMonth(o.portraitByMonth);
+  const servicoSubstituicoesByDay = normalizeServicoSubstituicoesByDay(o.servicoSubstituicoesByDay);
   const originalSheetBeforeFirstXByMonth: Record<string, DetalheServicoSheetSnapshot> = {};
   if (o.originalSheetBeforeFirstXByMonth && typeof o.originalSheetBeforeFirstXByMonth === "object") {
     for (const [k, v] of Object.entries(o.originalSheetBeforeFirstXByMonth as Record<string, unknown>)) {
@@ -186,6 +223,7 @@ export function normalizeDetalheServicoBundle(raw: unknown): DetalheServicoBundl
     columnGrayByMonth,
     feriasByMonth,
     portraitByMonth,
+    ...(Object.keys(servicoSubstituicoesByDay).length > 0 ? { servicoSubstituicoesByDay } : {}),
     ...(Object.keys(originalSheetBeforeFirstXByMonth).length > 0
       ? { originalSheetBeforeFirstXByMonth }
       : {}),

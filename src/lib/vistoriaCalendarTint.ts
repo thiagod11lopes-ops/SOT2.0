@@ -2,10 +2,17 @@ import { listMotoristasComServicoOuRotinaNoDia } from "./detalheServicoDayMarker
 import type { DetalheServicoBundle } from "./detalheServicoBundle";
 import {
   normalizeDriverKey,
-  resolveViaturasParaMotoristaEscala,
+  resolveViaturasParaMotoristaEscalaNoDia,
   type VistoriaAssignment,
   type VistoriaInspection,
 } from "./vistoriaInspectionShared";
+
+function substituicoesDoDia(
+  bundle: DetalheServicoBundle | null | undefined,
+  iso: string,
+): readonly { fromMotorista: string; toMotorista: string }[] {
+  return bundle?.servicoSubstituicoesByDay?.[iso] ?? [];
+}
 
 /** Mesma lógica da aba Vistoriar (modal «Motoristas com S…»): cor do dia pela vistoria na data + viatura. */
 export type VistoriaCalendarDayTint = "neutral" | "green" | "orange" | "red";
@@ -48,15 +55,16 @@ export function getVistoriaCalendarDayTintForIso(
     if (!nk) continue;
     if (!motoristasComSMap.has(nk)) motoristasComSMap.set(nk, name);
   }
+  const subs = substituicoesDoDia(bundle, iso);
   const relevant = [...motoristasComSMap.values()].filter(
-    (name) => resolveViaturasParaMotoristaEscala(name, viaturasPorMotorista).length > 0,
+    (name) => resolveViaturasParaMotoristaEscalaNoDia(name, viaturasPorMotorista, subs).length > 0,
   );
   if (relevant.length === 0) return "neutral";
 
   let totalPlacas = 0;
   let placasVistoriadas = 0;
   for (const motorista of relevant) {
-    const vtrs = resolveViaturasParaMotoristaEscala(motorista, viaturasPorMotorista);
+    const vtrs = resolveViaturasParaMotoristaEscalaNoDia(motorista, viaturasPorMotorista, subs);
     for (const v of vtrs) {
       totalPlacas++;
       const ok = inspections.some(
@@ -106,10 +114,11 @@ export function listMotoristasServicoComStatusVistoria(
     if (!nk) continue;
     if (!motoristasComSMap.has(nk)) motoristasComSMap.set(nk, name);
   }
+  const subs = substituicoesDoDia(bundle, iso);
   return [...motoristasComSMap.values()]
     .sort((a, b) => a.localeCompare(b, "pt-BR"))
     .map((motorista) => {
-      const vtrs = resolveViaturasParaMotoristaEscala(motorista, viaturasPorMotorista);
+      const vtrs = resolveViaturasParaMotoristaEscalaNoDia(motorista, viaturasPorMotorista, subs);
       return {
         motorista,
         viaturas: vtrs.map((placa) => ({
@@ -184,12 +193,13 @@ export function listPendenciasVistoriaEscalaSComPlacas(
     if (!nk) continue;
     if (!motoristasComSMap.has(nk)) motoristasComSMap.set(nk, name);
   }
+  const subs = substituicoesDoDia(bundle, iso);
   const relevant = [...motoristasComSMap.values()].filter(
-    (name) => resolveViaturasParaMotoristaEscala(name, viaturasPorMotorista).length > 0,
+    (name) => resolveViaturasParaMotoristaEscalaNoDia(name, viaturasPorMotorista, subs).length > 0,
   );
   const pendentes: PendenciaVistoriaEscalaSItem[] = [];
   for (const name of relevant) {
-    const vtrs = resolveViaturasParaMotoristaEscala(name, viaturasPorMotorista);
+    const vtrs = resolveViaturasParaMotoristaEscalaNoDia(name, viaturasPorMotorista, subs);
     const nao: string[] = [];
     for (const v of vtrs) {
       const ok = inspections.some(
@@ -244,15 +254,16 @@ export function collectInspectionIdsMatchingCalendarForIso(
     if (!nk) continue;
     if (!motoristasComSMap.has(nk)) motoristasComSMap.set(nk, name);
   }
+  const subs = substituicoesDoDia(bundle, iso);
   const relevant = [...motoristasComSMap.values()].filter(
-    (name) => resolveViaturasParaMotoristaEscala(name, viaturasPorMotorista).length > 0,
+    (name) => resolveViaturasParaMotoristaEscalaNoDia(name, viaturasPorMotorista, subs).length > 0,
   );
   const ids: string[] = [];
   for (const ins of inspections) {
     if (ins.inspectionDate !== iso) continue;
     let counted = false;
     for (const motorista of relevant) {
-      const vtrs = resolveViaturasParaMotoristaEscala(motorista, viaturasPorMotorista);
+      const vtrs = resolveViaturasParaMotoristaEscalaNoDia(motorista, viaturasPorMotorista, subs);
       if (vtrs.some((v) => v.trim() === ins.viatura.trim())) {
         counted = true;
         break;

@@ -22,7 +22,7 @@ import {
   parseIsoDate,
   parseVistoriaInspectionsFromBackupJsonText,
   readVistoriaAssignments,
-  resolveViaturasParaMotoristaEscala,
+  resolveViaturasParaMotoristaEscalaNoDia,
   readVistoriaInspections,
   primeiroLabelAnotacoesSemObservacao,
   segmentarObservacaoAdmin,
@@ -1733,7 +1733,11 @@ export function VistoriaPage() {
                     </TableHeader>
                     <TableBody>
                       {motoristasComServicoData.map((motorista, index) => {
-                        const viaturasMotorista = resolveViaturasParaMotoristaEscala(motorista, viaturasPorMotorista);
+                        const viaturasMotorista = resolveViaturasParaMotoristaEscalaNoDia(
+                          motorista,
+                          viaturasPorMotorista,
+                          detalheServicoBundle?.servicoSubstituicoesByDay?.[selectedInspectionDate],
+                        );
                         return (
                           <TableRow key={motorista} className={index % 2 === 0 ? "bg-transparent" : "bg-[hsl(var(--muted))/0.15]"}>
                             <TableCell className="font-medium">{motorista}</TableCell>

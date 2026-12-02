@@ -24,7 +24,7 @@ import {
   type ViaturaLocalizacao,
   normalizeDriverKey,
   parseIsoDate,
-  resolveViaturasParaMotoristaEscala,
+  resolveViaturasParaMotoristaEscalaNoDia,
   type ChecklistKey,
   type VistoriaChecklist,
   type VistoriaChecklistNotes,
@@ -236,11 +236,13 @@ export function MobileVistoriaFullscreen({
 
   const isAdminSession = Boolean(administrativeVistoriadorMotorista?.trim());
 
+  const substituicoesSelectedDate = bundle?.servicoSubstituicoesByDay?.[selectedDate];
+
   const viaturasSugeridasAdmin = useMemo(() => {
     const m = administrativeVistoriadorMotorista?.trim();
     if (!m) return [];
-    return resolveViaturasParaMotoristaEscala(m, viaturasPorMotorista);
-  }, [administrativeVistoriadorMotorista, viaturasPorMotorista]);
+    return resolveViaturasParaMotoristaEscalaNoDia(m, viaturasPorMotorista, substituicoesSelectedDate);
+  }, [administrativeVistoriadorMotorista, viaturasPorMotorista, substituicoesSelectedDate]);
 
   const motoristasComSRelevantes = useMemo(() => {
     if (!bundle) return [];
@@ -255,9 +257,13 @@ export function MobileVistoriaFullscreen({
       if (!byNorm.has(nk)) byNorm.set(nk, name);
     }
     return [...byNorm.values()]
-      .filter((name) => resolveViaturasParaMotoristaEscala(name, viaturasPorMotorista).length > 0)
+      .filter(
+        (name) =>
+          resolveViaturasParaMotoristaEscalaNoDia(name, viaturasPorMotorista, substituicoesSelectedDate)
+            .length > 0,
+      )
       .sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [bundle, selectedDate, viaturasPorMotorista]);
+  }, [bundle, selectedDate, viaturasPorMotorista, substituicoesSelectedDate]);
 
   /** Data da vistoria = data do filtro das saídas (dd/mm/aaaa) sempre que abrir o painel ou mudar o filtro. */
   useEffect(() => {
@@ -316,9 +322,9 @@ export function MobileVistoriaFullscreen({
     if (view === "form") return;
     const m = administrativeVistoriadorMotorista.trim();
     setView("adminViatura");
-    const vtrs = resolveViaturasParaMotoristaEscala(m, viaturasPorMotorista);
+    const vtrs = resolveViaturasParaMotoristaEscalaNoDia(m, viaturasPorMotorista, substituicoesSelectedDate);
     setAdminViaturaDraft((prev) => (prev.trim() ? prev : vtrs.length === 1 ? vtrs[0] : ""));
-  }, [open, administrativeVistoriadorMotorista, viaturasPorMotorista, view]);
+  }, [open, administrativeVistoriadorMotorista, viaturasPorMotorista, view, substituicoesSelectedDate]);
 
   useEffect(() => {
     if (!open) return;
@@ -874,7 +880,11 @@ export function MobileVistoriaFullscreen({
             ) : (
               <ul className="space-y-3" role="list">
                 {motoristasComSRelevantes.map((motorista) => {
-                  const vtrs = resolveViaturasParaMotoristaEscala(motorista, viaturasPorMotorista);
+                  const vtrs = resolveViaturasParaMotoristaEscalaNoDia(
+                    motorista,
+                    viaturasPorMotorista,
+                    substituicoesSelectedDate,
+                  );
                   return (
                     <li
                       key={motorista}
