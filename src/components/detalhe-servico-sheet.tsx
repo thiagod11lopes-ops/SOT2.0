@@ -576,6 +576,11 @@ type SubstituicaoServicoModalState = {
   dayKey: string;
   fromMotorista: string;
   crossedValue: string;
+  /**
+   * X já existia sem registo de substituição (troca antiga).
+   * Nesse caso quem já tem «S» também pode ser escolhido.
+   */
+  completarLegado: boolean;
 };
 
 function serializeDayCellTokens(tokens: DayCellToken[]): string {
@@ -1237,8 +1242,29 @@ export function DetalheServicoSheet() {
         dayKey: key,
         fromMotorista,
         crossedValue: toggled,
+        completarLegado: false,
       });
       return;
+    }
+
+    // X legado (já riscado) sem substituição gravada: abrir modal para atribuir viaturas.
+    if (removingCross && only.token === "S") {
+      const fromMotorista = String(prevSheet.cells[rowId]?.[KEY_MOTORISTA] ?? "").trim();
+      const fromKey = normalizeDetalheMotoristaKey(fromMotorista);
+      const daySubs = bundleRef.current.servicoSubstituicoesByDay?.[key] ?? [];
+      const hasSub = daySubs.some(
+        (s) => normalizeDetalheMotoristaKey(s.fromMotorista) === fromKey,
+      );
+      if (fromMotorista && !hasSub) {
+        setSubstituicaoModal({
+          fromRowId: rowId,
+          dayKey: key,
+          fromMotorista,
+          crossedValue: current,
+          completarLegado: true,
+        });
+        return;
+      }
     }
 
     setBundle((b) => {
@@ -1372,8 +1398,9 @@ export function DetalheServicoSheet() {
     const sheet = sheetLive;
     const dayKey = substituicaoModal.dayKey;
     const fromKey = normalizeDetalheMotoristaKey(substituicaoModal.fromMotorista);
+    const completarLegado = substituicaoModal.completarLegado;
     const seen = new Set<string>();
-    const out: { rowId: string; motorista: string; temS: boolean }[] = [];
+    const out: { rowId: string; motorista: string; temS: boolean; selecionavel: boolean }[] = [];
     for (const rowId of sheet.rows) {
       const motorista = String(sheet.cells[rowId]?.[KEY_MOTORISTA] ?? "").trim();
       if (!motorista) continue;
@@ -1381,10 +1408,12 @@ export function DetalheServicoSheet() {
       if (!nk || nk === fromKey || seen.has(nk)) continue;
       seen.add(nk);
       const temS = cellContainsServicoToken(sheet.cells[rowId]?.[dayKey] ?? "");
-      out.push({ rowId, motorista, temS });
+      // Troca nova: quem já tem S fica opaco. Legado: pode escolher quem já entrou com S.
+      const selecionavel = completarLegado || !temS;
+      out.push({ rowId, motorista, temS, selecionavel });
     }
     return out.sort((a, b) => {
-      if (a.temS !== b.temS) return a.temS ? 1 : -1;
+      if (a.selecionavel !== b.selecionavel) return a.selecionavel ? -1 : 1;
       return a.motorista.localeCompare(b.motorista, "pt-BR");
     });
   }, [substituicaoModal, sheetLive]);
@@ -1394,13 +1423,13 @@ export function DetalheServicoSheet() {
   const confirmSubstituicaoModal = useCallback(
     (toRowId: string, toMotorista: string) => {
       if (!substituicaoModal) return;
-      const { fromRowId, dayKey, fromMotorista, crossedValue } = substituicaoModal;
+      const { fromRowId, dayKey, fromMotorista, crossedValue, completarLegado } = substituicaoModal;
       const mk = monthYearRef.current;
 
       setBundle((b) => {
         const sheet = normalizeLoadedSheet(b.sheets[mk] ?? null);
         let nextOriginal = b.originalSheetBeforeFirstXByMonth;
-        if (!nextOriginal?.[mk]) {
+        if (!completarLegado && !nextOriginal?.[mk]) {
           nextOriginal = { ...(nextOriginal ?? {}), [mk]: cloneSheet(sheet) };
         }
 
@@ -1429,7 +1458,9 @@ export function DetalheServicoSheet() {
           ...b,
           version: 1,
           sheets: { ...b.sheets, [mk]: { rows: sheet.rows, cells: nextCells } },
-          originalSheetBeforeFirstXByMonth: nextOriginal,
+          ...(nextOriginal !== b.originalSheetBeforeFirstXByMonth
+            ? { originalSheetBeforeFirstXByMonth: nextOriginal }
+            : {}),
           servicoSubstituicoesByDay: nextSubs,
         };
       });
@@ -2723,12 +2754,25 @@ export function DetalheServicoSheet() {
                   id="detalhe-servico-substituicao-title"
                   className="text-base font-semibold text-[hsl(var(--foreground))]"
                 >
-                  Quem assume o serviço?
+                  {substituicaoModal.completarLegado
+                    ? "Completar substituição de vistoria"
+                    : "Quem assume o serviço?"}
                 </h3>
                 <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
-                  <strong>{substituicaoModal.fromMotorista}</strong> fica com X no S em{" "}
-                  <strong>{formatIsoDatePtBr(substituicaoModal.dayKey)}</strong>. O escolhido recebe{" "}
-                  <strong>S</strong> e assume as viaturas dele para vistoria neste dia.
+                  {substituicaoModal.completarLegado ? (
+                    <>
+                      <strong>{substituicaoModal.fromMotorista}</strong> já está com X no S em{" "}
+                      <strong>{formatIsoDatePtBr(substituicaoModal.dayKey)}</strong>, mas as viaturas
+                      ainda não foram transferidas. Escolha quem assume a vistoria neste dia (pode ser
+                      quem já tem <strong>S</strong>).
+                    </>
+                  ) : (
+                    <>
+                      <strong>{substituicaoModal.fromMotorista}</strong> fica com X no S em{" "}
+                      <strong>{formatIsoDatePtBr(substituicaoModal.dayKey)}</strong>. O escolhido recebe{" "}
+                      <strong>S</strong> e assume as viaturas dele para vistoria neste dia.
+                    </>
+                  )}
                 </p>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
@@ -2738,25 +2782,25 @@ export function DetalheServicoSheet() {
                   </p>
                 ) : (
                   <ul className="space-y-1" role="listbox" aria-label="Motoristas para substituição">
-                    {substituicaoCandidatos.map(({ rowId, motorista, temS }) => (
+                    {substituicaoCandidatos.map(({ rowId, motorista, temS, selecionavel }) => (
                       <li key={rowId}>
                         <button
                           type="button"
-                          disabled={temS}
-                          aria-disabled={temS}
+                          disabled={!selecionavel}
+                          aria-disabled={!selecionavel}
                           title={
-                            temS
+                            !selecionavel
                               ? "Já possui S neste dia — não pode ser selecionado"
                               : `Assumir no lugar de ${substituicaoModal.fromMotorista}`
                           }
                           className={cn(
                             "flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
-                            temS
+                            !selecionavel
                               ? "cursor-not-allowed opacity-40"
                               : "hover:bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]",
                           )}
                           onClick={() => {
-                            if (temS) return;
+                            if (!selecionavel) return;
                             confirmSubstituicaoModal(rowId, motorista);
                           }}
                         >
