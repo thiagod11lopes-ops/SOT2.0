@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Building2,
   ClipboardList,
   Droplets,
@@ -9,6 +10,7 @@ import {
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useAvisos } from "../context/avisos-context";
 import { useAppTab } from "../context/app-tab-context";
+import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
 import { useCatalogItems } from "../context/catalog-items-context";
 import { useDepartures } from "../context/departures-context";
 import {
@@ -251,7 +253,10 @@ function PassagemChecklistNomes({
 }
 
 export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegistro> }) {
-  const { setActiveTab, requestFleetManutencoesTab, requestAvisosFainasGeraisOpen } = useAppTab();
+  const { setActiveTab, requestFleetManutencoesTab, requestFleetOcorrenciasTab, requestAvisosFainasGeraisOpen } =
+    useAppTab();
+  const { ultimoPendente, pendentes } = useNovaOcorrenciaAvisos();
+  const [novaOcorrenciaModalOpen, setNovaOcorrenciaModalOpen] = useState(false);
   const { items } = useCatalogItems();
   const { departures } = useDepartures();
   const { items: unlinkedOccurrenceItems } = useUnlinkedOccurrences();
@@ -1021,7 +1026,96 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
             </CardContent>
           </Card>
         ) : null}
+
+        {ultimoPendente ? (
+          <button
+            type="button"
+            className={cn(
+              "home-nova-ocorrencia-blink w-full rounded-xl border border-amber-500/50 px-4 py-3 text-left shadow-sm",
+              departuresTableShadowClass,
+            )}
+            onClick={() => setNovaOcorrenciaModalOpen(true)}
+            aria-label="Abrir lista de novas ocorrências"
+          >
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-800">
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+                Nova ocorrência
+              </span>
+              <span className="text-sm font-medium text-[hsl(var(--foreground))]">
+                {ultimoPendente.description}
+              </span>
+              {pendentes.length > 1 ? (
+                <span className="text-xs text-[hsl(var(--muted-foreground))]">
+                  (+{pendentes.length - 1} {pendentes.length === 2 ? "outra" : "outras"} — toque para ver todas)
+                </span>
+              ) : null}
+            </span>
+          </button>
+        ) : null}
       </section>
+
+      {novaOcorrenciaModalOpen ? (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="home-nova-ocorrencia-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setNovaOcorrenciaModalOpen(false);
+          }}
+        >
+          <Card className="w-full max-w-lg border-amber-500/30 shadow-2xl">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[hsl(var(--border))]">
+              <CardTitle id="home-nova-ocorrencia-title" className="text-lg">
+                Novas ocorrências
+              </CardTitle>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setNovaOcorrenciaModalOpen(false)}>
+                Fechar
+              </Button>
+            </CardHeader>
+            <CardContent className="max-h-[min(70vh,28rem)] space-y-2 overflow-y-auto p-4">
+              <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                Os avisos só são cancelados na aba <strong>Ocorrências</strong> (Frota e Pessoal), ao tocar na
+                descrição da linha.
+              </p>
+              {pendentes.length === 0 ? (
+                <p className="text-sm text-[hsl(var(--muted-foreground))]">Nenhuma ocorrência pendente.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {pendentes.map((a) => (
+                    <li
+                      key={a.id}
+                      className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5"
+                    >
+                      <p className="text-xs font-bold uppercase tracking-wide text-amber-800">Nova ocorrência</p>
+                      <p className="mt-1 text-sm text-[hsl(var(--foreground))] whitespace-pre-wrap">
+                        {a.description}
+                      </p>
+                      {a.placa ? (
+                        <p className="mt-1 font-mono text-xs text-[hsl(var(--muted-foreground))]">{a.placa}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="pt-2">
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={() => {
+                    setNovaOcorrenciaModalOpen(false);
+                    requestFleetOcorrenciasTab();
+                    setActiveTab("Frota e Pessoal");
+                  }}
+                >
+                  Abrir Ocorrências
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
 
       {vistoriaProblemaModalKey !== null ? (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">

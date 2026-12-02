@@ -42,6 +42,8 @@ export const SOT_STATE_DOC = {
   rdvByDate: "rdvByDate",
   /** Ocorrências sem placa vinculada (PDF entre tabela e assinatura). */
   ocorrenciasDesvinculadas: "ocorrenciasDesvinculadas",
+  /** Avisos «Nova ocorrência» (barra da home + dismiss na aba Ocorrências). */
+  novaOcorrenciaAvisos: "novaOcorrenciaAvisos",
   /** Configuração OwnTracks (token partilhado + vínculos motorista→placa) — para iPhones. */
   owntracks: "owntracks",
   /** Pedidos de motorista SIAD (alerta «SIAD SOLICITADO» em todos os dispositivos). */

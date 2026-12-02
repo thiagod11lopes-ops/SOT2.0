@@ -11,6 +11,7 @@ import {
 import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers";
 import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 import { usePassagemTextoPadrao } from "../context/passagem-texto-padrao-context";
+import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
 import {
   formatBlocoObservacoesServico,
   formatTextosPassagensParaRecebimento,
@@ -73,6 +74,7 @@ export function PassagemServicoModal({
   const { items, addUnlinkedOccurrence, replaceUnlinkedOccurrences, addRecebimentoRubricaAPassagem } =
     useUnlinkedOccurrences();
   const { textoPadrao: passagemTextoPadrao } = usePassagemTextoPadrao();
+  const { pushAviso } = useNovaOcorrenciaAvisos();
 
   const [modo, setModo] = useState<Modo>("sem");
   const [texto, setTexto] = useState(passagemTextoPadrao);
@@ -251,6 +253,13 @@ export function PassagemServicoModal({
           observacao: obs || undefined,
         });
       }
+      if (obs) {
+        pushAviso({
+          description: obs,
+          source: "passagem_observacao_recebimento",
+          sourceId: passagensRecebimento[0]?.id,
+        });
+      }
       fechar();
       return;
     }
@@ -262,6 +271,15 @@ export function PassagemServicoModal({
       replaceUnlinkedOccurrences(pendingReplaceIds, args);
     } else {
       addUnlinkedOccurrence(args);
+    }
+    if (modo === "com") {
+      const corpo = (passagemServicoCorpoTexto(payload.texto) || payload.texto.trim()).trim();
+      if (corpo) {
+        pushAviso({
+          description: corpo,
+          source: "passagem_com_ocorrencia",
+        });
+      }
     }
     fechar();
   }

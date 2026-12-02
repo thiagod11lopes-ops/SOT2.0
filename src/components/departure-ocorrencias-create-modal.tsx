@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Ambulance, Building2 } from "lucide-react";
 import { useDepartures } from "../context/departures-context";
+import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { findDeparturesForOccurrenceLink } from "../lib/findDeparturesForOccurrenceLink";
 import type { DepartureRecord, DepartureType } from "../types/departure";
@@ -38,6 +39,7 @@ export function DepartureOcorrenciasCreateModal({
   const textId = useId();
   const placaId = useId();
   const { departures, updateDeparture } = useDepartures();
+  const { pushAviso } = useNovaOcorrenciaAvisos();
   const { addUnlinkedOccurrence } = useUnlinkedOccurrences();
 
   const [step, setStep] = useState<Step>("tipo");
@@ -96,6 +98,10 @@ export function DepartureOcorrenciasCreateModal({
         rubrica: rubricaDataUrl,
         motorista: motoristaNome || undefined,
       });
+      pushAviso({
+        description: textoFinal,
+        source: "ocorrencia_desvinculada",
+      });
       fechar();
       return;
     }
@@ -108,6 +114,12 @@ export function DepartureOcorrenciasCreateModal({
       ...rest,
       ocorrencias: textoFinal,
       ocorrenciasRubrica: rubricaDataUrl,
+    });
+    pushAviso({
+      description: textoFinal,
+      placa,
+      source: "ocorrencia_vtr",
+      sourceId: id,
     });
     pendingRecordRef.current = null;
     fechar();

@@ -22,6 +22,7 @@ import {
 import { cn } from "../lib/utils";
 import { normalizeLegacyDateToPtBr } from "../lib/dateFormat";
 import { parseHhMm, normalize24hTime } from "../lib/timeInput";
+import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
 
 interface Occurrence {
   id: string;
@@ -33,6 +34,8 @@ interface Occurrence {
   motorista: string;
   rubricas?: string[];
   isUnlinked: boolean;
+  /** Linha só do aviso «Nova ocorrência» (ex.: obs. de recebimento), sem registo de saída. */
+  isAvisoPendente?: boolean;
 }
 
 interface UnlinkedOccurrencePayload {
@@ -109,11 +112,25 @@ function RubricaCell({ rubricas }: { rubricas?: string[] }) {
 }
 
 export function OcorrenciasPage() {
+  const { dismissBySourceId, dismissAviso, pendentes } = useNovaOcorrenciaAvisos();
   const [departuresOccurrences, setDeparturesOccurrences] = useState<Occurrence[]>([]);
   const [unlinkedOccurrences, setUnlinkedOccurrences] = useState<Occurrence[]>([]);
   const [showDeleteConfirmationModal, setShowDeleteConfirmationModal] = useState(false);
   const [occurrenceToDeleteId, setOccurrenceToDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  function cancelarAvisoDaOcorrencia(occurrence: Occurrence) {
+    if (occurrence.isAvisoPendente) {
+      dismissAviso(occurrence.id);
+      return;
+    }
+    dismissBySourceId(occurrence.id);
+    const desc = occurrence.description.trim();
+    for (const a of pendentes) {
+      if (a.sourceId === occurrence.id) continue;
+      if (a.description.trim() === desc) dismissAviso(a.id);
+    }
+  }
 
   useEffect(() => {
     const unsubscribe = subscribeDepartures(
@@ -184,8 +201,28 @@ export function OcorrenciasPage() {
 
   const allOccurrences = useMemo(() => {
     const combined = [...departuresOccurrences, ...unlinkedOccurrences];
+    const coveredIds = new Set(combined.map((o) => o.id));
+    const coveredDescs = new Set(
+      combined.map((o) => o.description.trim().toLowerCase()).filter(Boolean),
+    );
+    for (const a of pendentes) {
+      if (a.sourceId && coveredIds.has(a.sourceId)) continue;
+      if (coveredDescs.has(a.description.trim().toLowerCase())) continue;
+      coveredDescs.add(a.description.trim().toLowerCase());
+      combined.push({
+        id: a.id,
+        dataLabel: new Date(a.createdAt).toLocaleDateString("pt-BR"),
+        horaLabel: formatTimeFromEpoch(a.createdAt) ?? "—",
+        sortKey: a.createdAt,
+        description: a.description,
+        placa: a.placa || undefined,
+        motorista: "—",
+        isUnlinked: !a.placa,
+        isAvisoPendente: true,
+      });
+    }
     return combined.sort((a, b) => b.sortKey - a.sortKey);
-  }, [departuresOccurrences, unlinkedOccurrences]);
+  }, [departuresOccurrences, unlinkedOccurrences, pendentes]);
 
   function handleDeleteClick(occurrenceId: string) {
     setOccurrenceToDeleteId(occurrenceId);
@@ -199,6 +236,7 @@ export function OcorrenciasPage() {
     const isUnlinked = isUnlinkedOccurrenceId(occurrenceToDeleteId);
 
     try {
+      dismissBySourceId(occurrenceToDeleteId);
       if (isUnlinked) {
         const docRef = await readSotStateDocFromServer(SOT_STATE_DOC.ocorrenciasDesvinculadas);
         if (
@@ -295,14 +333,25 @@ export function OcorrenciasPage() {
                       {occurrence.horaLabel}
                     </TableCell>
                     <TableCell className="max-w-md">
-                      <p className="line-clamp-3 text-sm leading-snug text-[hsl(var(--foreground))]">
-                        {occurrence.description}
-                      </p>
-                      {occurrence.isUnlinked ? (
-                        <span className="mt-1.5 inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
-                          Sem placa
-                        </span>
-                      ) : null}
+                      <button
+                        type="button"
+                        className="w-full rounded-md px-1 py-0.5 text-left transition-colors hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40"
+                        title="Tocar para cancelar o aviso «Nova ocorrência» na página principal"
+                        onClick={() => cancelarAvisoDaOcorrencia(occurrence)}
+                      >
+                        <p className="line-clamp-3 text-sm leading-snug text-[hsl(var(--foreground))]">
+                          {occurrence.description}
+                        </p>
+                        {occurrence.isAvisoPendente ? (
+                          <span className="mt-1.5 inline-flex rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                            Nova ocorrência — toque para cancelar aviso
+                          </span>
+                        ) : occurrence.isUnlinked ? (
+                          <span className="mt-1.5 inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                            Sem placa
+                          </span>
+                        ) : null}
+                      </button>
                     </TableCell>
                     <TableCell>
                       {occurrence.placa ? (
@@ -329,15 +378,19 @@ export function OcorrenciasPage() {
                       <RubricaCell rubricas={occurrence.rubricas} />
                     </TableCell>
                     <TableCell className="text-center">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Excluir ocorrência"
-                        className="h-8 w-8 rounded-lg opacity-70 transition-opacity group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-600"
-                        onClick={() => handleDeleteClick(occurrence.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {occurrence.isAvisoPendente ? (
+                        <span className="text-xs text-[hsl(var(--muted-foreground))]">—</span>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Excluir ocorrência"
+                          className="h-8 w-8 rounded-lg opacity-70 transition-opacity group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-600"
+                          onClick={() => handleDeleteClick(occurrence.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
               ))}

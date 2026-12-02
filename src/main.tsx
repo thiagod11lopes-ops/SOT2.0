@@ -8,6 +8,7 @@ import { AppearanceProvider } from "./context/appearance-context";
 import { CatalogItemsProvider } from "./context/catalog-items-context";
 import { DeparturesReportEmailProvider } from "./context/departures-report-email-context";
 import { PassagemTextoPadraoProvider } from "./context/passagem-texto-padrao-context";
+import { NovaOcorrenciaAvisosProvider } from "./context/nova-ocorrencia-avisos-context";
 import { DeparturesProvider } from "./context/departures-context";
 import { DetalheServicoProvider } from "./context/detalhe-servico-context";
 import { UnlinkedOccurrencesProvider } from "./context/unlinked-occurrences-context";
@@ -41,6 +42,7 @@ createRoot(rootEl).render(
         <AppearanceProvider>
           <DeparturesReportEmailProvider>
             <PassagemTextoPadraoProvider>
+            <NovaOcorrenciaAvisosProvider>
             <AlarmDismissProvider>
               <DeparturesProvider>
                 <UnlinkedOccurrencesProvider>
@@ -74,6 +76,7 @@ createRoot(rootEl).render(
                 </UnlinkedOccurrencesProvider>
               </DeparturesProvider>
             </AlarmDismissProvider>
+            </NovaOcorrenciaAvisosProvider>
             </PassagemTextoPadraoProvider>
           </DeparturesReportEmailProvider>
         </AppearanceProvider>

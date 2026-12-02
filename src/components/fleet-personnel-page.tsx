@@ -21,7 +21,7 @@ const motoristaCategory: CatalogCategory = "motoristas";
 
 export function FleetPersonnelPage() {
   const { items, addItem, renameItem, removeItem } = useCatalogItems();
-  const { fleetManutencoesFocusKey } = useAppTab();
+  const { fleetManutencoesFocusKey, fleetOcorrenciasFocusKey } = useAppTab();
   const { isPendente, setPendente } = useLimpezaPendente();
   const [activeSubTab, setActiveSubTab] = useState<string>(subTabs[0]);
   const [draftMotorista, setDraftMotorista] = useState("");
@@ -37,6 +37,12 @@ export function FleetPersonnelPage() {
       setViaturaInnerTab("Manutenções");
     }
   }, [fleetManutencoesFocusKey]);
+
+  useEffect(() => {
+    if (fleetOcorrenciasFocusKey > 0) {
+      setActiveSubTab("Ocorrências");
+    }
+  }, [fleetOcorrenciasFocusKey]);
 
   useEffect(() => {
     if (activeSubTab !== "Motorista") {

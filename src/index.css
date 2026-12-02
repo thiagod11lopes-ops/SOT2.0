@@ -530,6 +530,22 @@ body {
   animation: home-proxima-saida-blink 1.1s ease-in-out infinite;
 }
 
+@keyframes home-nova-ocorrencia-blink {
+  0%,
+  100% {
+    background-color: rgb(255 237 213 / 0.55);
+    border-color: rgb(245 158 11 / 0.55);
+  }
+  50% {
+    background-color: rgb(251 191 36 / 0.55);
+    border-color: rgb(217 119 6 / 0.85);
+  }
+}
+
+.home-nova-ocorrencia-blink {
+  animation: home-nova-ocorrencia-blink 1.05s ease-in-out infinite;
+}
+
 /* Detalhe de Serviço (bloqueado): coluna do dia em alerta (total de «S» diferente de 2). */
 @keyframes detalhe-servico-coluna-alerta-blink {
   0%,

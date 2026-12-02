@@ -23,6 +23,12 @@ type AppTabContextValue = {
   fleetManutencoesFocusKey: number;
   requestFleetManutencoesTab: () => void;
   /**
+   * Incrementado quando a UI pede abrir Frota e Pessoal → Ocorrências
+   * (ex.: barra «Nova ocorrência» na página inicial).
+   */
+  fleetOcorrenciasFocusKey: number;
+  requestFleetOcorrenciasTab: () => void;
+  /**
    * Incrementado ao pedir abrir a aba Avisos com a secção **Fainas gerais** expandida
    * (ex.: ícone do card na página inicial). `AvisosPage` reage ao valor.
    */
@@ -45,6 +51,10 @@ export function AppTabProvider({ children }: { children: ReactNode }) {
   const requestFleetManutencoesTab = useCallback(() => {
     setFleetManutencoesFocusKey((k) => k + 1);
   }, []);
+  const [fleetOcorrenciasFocusKey, setFleetOcorrenciasFocusKey] = useState(0);
+  const requestFleetOcorrenciasTab = useCallback(() => {
+    setFleetOcorrenciasFocusKey((k) => k + 1);
+  }, []);
   const [avisosFainasFocusKey, setAvisosFainasFocusKey] = useState(0);
   const requestAvisosFainasGeraisOpen = useCallback(() => {
     setAvisosFainasFocusKey((k) => k + 1);
@@ -60,6 +70,8 @@ export function AppTabProvider({ children }: { children: ReactNode }) {
       bumpDeparturesListMountKey,
       fleetManutencoesFocusKey,
       requestFleetManutencoesTab,
+      fleetOcorrenciasFocusKey,
+      requestFleetOcorrenciasTab,
       avisosFainasFocusKey,
       requestAvisosFainasGeraisOpen,
     }),
@@ -70,6 +82,8 @@ export function AppTabProvider({ children }: { children: ReactNode }) {
       bumpDeparturesListMountKey,
       fleetManutencoesFocusKey,
       requestFleetManutencoesTab,
+      fleetOcorrenciasFocusKey,
+      requestFleetOcorrenciasTab,
       avisosFainasFocusKey,
       requestAvisosFainasGeraisOpen,
     ],

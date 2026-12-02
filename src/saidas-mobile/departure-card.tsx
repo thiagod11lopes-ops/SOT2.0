@@ -34,7 +34,15 @@ import {
 } from "../lib/mobileMotoristaCredentials";
 import { alertIfRegistroBloqueadoPorPassagemPendente } from "../lib/passagemServico";
 import { useDetalheServico } from "../context/detalhe-servico-context";
+import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
+import {
+  ensureVistoriaCloudStateSyncStarted,
+  getVistoriaCloudState,
+  isVistoriaCloudStateHydrated,
+} from "../lib/vistoriaCloudState";
+import { listMarcarEstadoViaturaPorPlaca } from "../lib/novaOcorrenciaAvisos";
+import { IniciarSaidaAvisosModal } from "./iniciar-saida-avisos-modal";
 import { TripPermissionsModal } from "./trip-permissions-modal";
 import { NavigationOfferModal } from "./navigation-offer-modal";
 import { NavigationFullScreenModal } from "./navigation-fullscreen-modal";
@@ -107,7 +115,10 @@ export function DepartureCard({
   const { items: catalogItems } = useCatalogItems();
   const { bundle: detalheServicoBundle } = useDetalheServico();
   const { items: unlinkedOccurrenceItems } = useUnlinkedOccurrences();
+  const { pushAviso: pushNovaOcorrenciaAviso, pendentesPorPlaca } = useNovaOcorrenciaAvisos();
   const [rdvOficinaTick, setRdvOficinaTick] = useState(0);
+  const [iniciarAvisosOpen, setIniciarAvisosOpen] = useState(false);
+  const [iniciarAvisosPlaca, setIniciarAvisosPlaca] = useState<string | null>(null);
 
   function guardPassagemPendente(motorista?: string | null): boolean {
     // Bloqueio só para ambulância (≥ 02/12/2026); administrativas ficam livres.
@@ -238,6 +249,16 @@ export function DepartureCard({
     if (!updateDeparture) return;
     if (guardPassagemPendente()) return;
     updateDeparture(departureId, { ocorrencias: texto, ocorrenciasRubrica: rubrica });
+    const desc = texto.trim();
+    if (desc) {
+      const placa = primaryPlacaFromViaturasField(record.viaturas);
+      pushNovaOcorrenciaAviso({
+        description: desc,
+        placa: placa || undefined,
+        source: placa ? "ocorrencia_vtr" : "ocorrencia_desvinculada",
+        sourceId: departureId,
+      });
+    }
   }
 
   function applyAdminCadastroPatch(partial: DepartureUpdatePatch) {
@@ -278,6 +299,29 @@ export function DepartureCard({
     }
   }
 
+  function prosseguirAposAvisosIniciarSaida(placa: string) {
+    void (async () => {
+      const motorista = loadActiveMobileMotorista();
+      if (!motorista) {
+        setPendingStartPlaca(placa);
+        setAwaitingLoginToStart(true);
+        openMobileMotoristaLogin({
+          motorista: firstMotoristaFromField(record.motoristas),
+          reason: "iniciar-saida",
+        });
+        return;
+      }
+      if (guardPassagemPendente(motorista)) return;
+      const ready = await tripPermissionsReady(motorista);
+      if (ready) {
+        await concluirInicioSaida(placa);
+        return;
+      }
+      setPendingStartPlaca(placa);
+      setTripPermOpen(true);
+    })();
+  }
+
   async function handleIniciarSaida() {
     if (!kmEditavel) return;
     if (!record.kmSaida.trim()) {
@@ -295,24 +339,22 @@ export function DepartureCard({
       );
       return;
     }
-    const motorista = loadActiveMobileMotorista();
-    if (!motorista) {
-      setPendingStartPlaca(placa);
-      setAwaitingLoginToStart(true);
-      openMobileMotoristaLogin({
-        motorista: firstMotoristaFromField(record.motoristas),
-        reason: "iniciar-saida",
-      });
+    ensureVistoriaCloudStateSyncStarted();
+    const cloud = isVistoriaCloudStateHydrated()
+      ? getVistoriaCloudState()
+      : { inspections: [], issueControls: [] };
+    const marcarItems = listMarcarEstadoViaturaPorPlaca(
+      cloud.inspections,
+      cloud.issueControls,
+      placa,
+    );
+    const ocorrenciasVtr = pendentesPorPlaca(placa);
+    if (marcarItems.length > 0 || ocorrenciasVtr.length > 0) {
+      setIniciarAvisosPlaca(placa);
+      setIniciarAvisosOpen(true);
       return;
     }
-    if (guardPassagemPendente(motorista)) return;
-    const ready = await tripPermissionsReady(motorista);
-    if (ready) {
-      await concluirInicioSaida(placa);
-      return;
-    }
-    setPendingStartPlaca(placa);
-    setTripPermOpen(true);
+    prosseguirAposAvisosIniciarSaida(placa);
   }
 
   useEffect(() => {
@@ -992,6 +1034,28 @@ export function DepartureCard({
             </div>
           </div>
         </div>
+      ) : null}
+
+      {iniciarAvisosOpen && iniciarAvisosPlaca ? (
+        <IniciarSaidaAvisosModal
+          placa={iniciarAvisosPlaca}
+          marcarItems={listMarcarEstadoViaturaPorPlaca(
+            getVistoriaCloudState().inspections,
+            getVistoriaCloudState().issueControls,
+            iniciarAvisosPlaca,
+          )}
+          ocorrencias={pendentesPorPlaca(iniciarAvisosPlaca)}
+          onCancel={() => {
+            setIniciarAvisosOpen(false);
+            setIniciarAvisosPlaca(null);
+          }}
+          onContinuar={() => {
+            const placa = iniciarAvisosPlaca;
+            setIniciarAvisosOpen(false);
+            setIniciarAvisosPlaca(null);
+            if (placa) prosseguirAposAvisosIniciarSaida(placa);
+          }}
+        />
       ) : null}
 
       {tripPermOpen && pendingStartPlaca ? (

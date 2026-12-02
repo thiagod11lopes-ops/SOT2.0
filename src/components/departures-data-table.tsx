@@ -1,6 +1,8 @@
 import { ClipboardList, Eye, Pencil, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDepartures, type DepartureKmFieldsPatch } from "../context/departures-context";
+import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
+import { primaryPlacaFromViaturasField } from "../lib/viaturaPlaca";
 import {
   isKmEditSessionUnlocked,
   setKmEditSessionUnlocked,
@@ -130,6 +132,7 @@ export function DeparturesDataTable({
   unlinkedOccurrences = [],
 }: DeparturesDataTableProps) {
   const { departures, updateDeparture } = useDepartures();
+  const { pushAviso } = useNovaOcorrenciaAvisos();
   const { nomeGuerraAtual } = useSotDesktopAccess();
   const [kmUnlocked, setKmUnlocked] = useState(() => isKmEditSessionUnlocked());
   const [kmPasswordOpen, setKmPasswordOpen] = useState(false);
@@ -233,6 +236,16 @@ export function DeparturesDataTable({
     void id;
     void createdAt;
     updateDeparture(departureId, { ...rest, ocorrencias: texto, ocorrenciasRubrica: rubrica });
+    const desc = texto.trim();
+    if (desc) {
+      const placa = primaryPlacaFromViaturasField(d.viaturas);
+      pushAviso({
+        description: desc,
+        placa: placa || undefined,
+        source: placa ? "ocorrencia_vtr" : "ocorrencia_desvinculada",
+        sourceId: departureId,
+      });
+    }
   }
   const colSpan = showTipoColumn ? 12 : 11;
   const cell = (extra?: string) =>
