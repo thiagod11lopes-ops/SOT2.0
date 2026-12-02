@@ -119,6 +119,31 @@ export function DepartureCard({
   const [rdvOficinaTick, setRdvOficinaTick] = useState(0);
   const [iniciarAvisosOpen, setIniciarAvisosOpen] = useState(false);
   const [iniciarAvisosPlaca, setIniciarAvisosPlaca] = useState<string | null>(null);
+  const [iniciarSaidaTapAnim, setIniciarSaidaTapAnim] = useState(false);
+  const iniciarSaidaTapTimerRef = useRef<number | null>(null);
+
+  function pulseIniciarSaidaButton() {
+    if (iniciarSaidaTapTimerRef.current != null) {
+      window.clearTimeout(iniciarSaidaTapTimerRef.current);
+    }
+    setIniciarSaidaTapAnim(false);
+    // Remonta a animação mesmo em cliques seguidos.
+    window.requestAnimationFrame(() => {
+      setIniciarSaidaTapAnim(true);
+      iniciarSaidaTapTimerRef.current = window.setTimeout(() => {
+        setIniciarSaidaTapAnim(false);
+        iniciarSaidaTapTimerRef.current = null;
+      }, 500);
+    });
+  }
+
+  useEffect(() => {
+    return () => {
+      if (iniciarSaidaTapTimerRef.current != null) {
+        window.clearTimeout(iniciarSaidaTapTimerRef.current);
+      }
+    };
+  }, []);
 
   function guardPassagemPendente(motorista?: string | null): boolean {
     // Bloqueio só para ambulância (≥ 02/12/2026); administrativas ficam livres.
@@ -323,6 +348,7 @@ export function DepartureCard({
   }
 
   async function handleIniciarSaida() {
+    pulseIniciarSaidaButton();
     if (!kmEditavel) return;
     if (!record.kmSaida.trim()) {
       window.alert("Preencha o KM saída antes de iniciar o rastreamento da viagem.");
@@ -663,8 +689,13 @@ export function DepartureCard({
                 type="button"
                 variant="outline"
                 disabled={!kmEditavel}
-                className="mb-[2px] h-11 min-h-11 shrink-0 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--muted))]/35 px-3 text-xs font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]/55 disabled:opacity-40"
-                onClick={handleIniciarSaida}
+                className={cn(
+                  "mb-[2px] h-11 min-h-11 shrink-0 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--muted))]/35 px-3 text-xs font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]/55 disabled:opacity-40",
+                  iniciarSaidaTapAnim && "mobile-iniciar-saida-tap",
+                )}
+                onClick={() => {
+                  void handleIniciarSaida();
+                }}
               >
                 Iniciar Saída
               </Button>
@@ -827,8 +858,13 @@ export function DepartureCard({
                 type="button"
                 variant="outline"
                 disabled={!kmEditavel}
-                className="mb-[2px] h-11 min-h-11 shrink-0 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--muted))]/35 px-3 text-xs font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]/55 disabled:opacity-40"
-                onClick={handleIniciarSaida}
+                className={cn(
+                  "mb-[2px] h-11 min-h-11 shrink-0 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--muted))]/35 px-3 text-xs font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]/55 disabled:opacity-40",
+                  iniciarSaidaTapAnim && "mobile-iniciar-saida-tap",
+                )}
+                onClick={() => {
+                  void handleIniciarSaida();
+                }}
               >
                 Iniciar Saída
               </Button>

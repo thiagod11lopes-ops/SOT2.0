@@ -551,6 +551,33 @@ body {
   animation: home-nova-ocorrencia-blink 1.35s steps(1, end) infinite;
 }
 
+@keyframes mobile-iniciar-saida-tap {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+    box-shadow: none;
+  }
+  35% {
+    transform: scale(0.92);
+    filter: brightness(1.12);
+    box-shadow: 0 0 0 3px rgb(16 185 129 / 0.45);
+  }
+  70% {
+    transform: scale(1.04);
+    filter: brightness(1.08);
+    box-shadow: 0 0 0 6px rgb(16 185 129 / 0.2);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+    box-shadow: none;
+  }
+}
+
+.mobile-iniciar-saida-tap {
+  animation: mobile-iniciar-saida-tap 0.48s ease-out;
+}
+
 .home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-label,
 .home-nova-ocorrencia-blink .home-nova-ocorrencia-blink-text {
   color: inherit;
