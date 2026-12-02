@@ -40,6 +40,9 @@ export function normalizeUnlinkedOccurrencesDoc(raw: unknown): UnlinkedOccurrenc
     const rubrica = typeof o.rubrica === "string" ? o.rubrica.trim() : "";
     const motorista = typeof o.motorista === "string" ? o.motorista.trim() : "";
     const placa = typeof o.placa === "string" ? o.placa.trim() : "";
+    const checklistKey = typeof o.checklistKey === "string" ? o.checklistKey.trim() : "";
+    const vistoriaInspectionId =
+      typeof o.vistoriaInspectionId === "string" ? o.vistoriaInspectionId.trim() : "";
     const dataSaidaFixed = typeof o.dataSaida === "string" ? o.dataSaida.trim() : "";
     if (!texto || !dataSaidaFixed) continue;
     if (o.tipo !== "Administrativa" && o.tipo !== "Ambulância") continue;
@@ -52,6 +55,8 @@ export function normalizeUnlinkedOccurrencesDoc(raw: unknown): UnlinkedOccurrenc
       rubrica,
       motorista: motorista || undefined,
       placa: placa || undefined,
+      checklistKey: checklistKey || undefined,
+      vistoriaInspectionId: vistoriaInspectionId || undefined,
       createdAt: typeof o.createdAt === "number" && Number.isFinite(o.createdAt) ? o.createdAt : Date.now(),
       ...(rubricasRecebimento ? { rubricasRecebimento } : {}),
     });

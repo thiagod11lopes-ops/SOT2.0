@@ -2,12 +2,23 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Ambulance, Building2 } from "lucide-react";
 import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
+import { normalizeLegacyDateToPtBr, ptBrToIsoDate } from "../lib/dateFormat";
+import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
+import { cn } from "../lib/utils";
+import {
+  ensureVistoriaCloudStateSyncStarted,
+  isVistoriaCloudStateHydrated,
+} from "../lib/vistoriaCloudState";
+import {
+  appendVistoriaInspectionFromOcorrenciaVtr,
+  CHECKLIST_ITEMS,
+  isChecklistKey,
+  type ChecklistKey,
+} from "../lib/vistoriaInspectionShared";
 import type { DepartureType } from "../types/departure";
 import { NAO_VINCULAR_PLACA_VALUE } from "../types/unlinkedOccurrence";
 import { OccurrenceRubricaCapturePanel } from "./occurrence-rubrica-capture-panel";
 import { Button } from "./ui/button";
-import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
-import { cn } from "../lib/utils";
 
 type Step = "tipo" | "form" | "rubrica";
 
@@ -35,6 +46,7 @@ export function DepartureOcorrenciasCreateModal({
   const titleId = useId();
   const textId = useId();
   const placaId = useId();
+  const sinistroId = useId();
   const { pushAviso } = useNovaOcorrenciaAvisos();
   const { addUnlinkedOccurrence } = useUnlinkedOccurrences();
 
@@ -42,8 +54,10 @@ export function DepartureOcorrenciasCreateModal({
   const [tipo, setTipo] = useState<DepartureType | null>(null);
   const [dataSaida, setDataSaida] = useState(defaultDatePtBr);
   const [placa, setPlaca] = useState(NAO_VINCULAR_PLACA_VALUE);
+  const [sinistroKey, setSinistroKey] = useState<ChecklistKey | "">("");
   const [texto, setTexto] = useState("");
   const [rubricaPadKey, setRubricaPadKey] = useState(0);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -51,14 +65,19 @@ export function DepartureOcorrenciasCreateModal({
     setTipo(null);
     setDataSaida(defaultDatePtBr);
     setPlaca(NAO_VINCULAR_PLACA_VALUE);
+    setSinistroKey("");
     setTexto("");
     setRubricaPadKey((k) => k + 1);
+    setSaving(false);
+    ensureVistoriaCloudStateSyncStarted();
   }, [open, defaultDatePtBr]);
 
   const placaOptions = useMemo(() => {
     const base = tipo === "Ambulância" ? ambulancias : viaturasAdministrativas;
     return [...base].filter((v) => v.trim().length > 0);
   }, [tipo, ambulancias, viaturasAdministrativas]);
+
+  const comViatura = placa !== NAO_VINCULAR_PLACA_VALUE && placa.trim().length > 0;
 
   if (!open) return null;
 
@@ -69,33 +88,86 @@ export function DepartureOcorrenciasCreateModal({
   function escolherTipo(next: DepartureType) {
     setTipo(next);
     setPlaca(NAO_VINCULAR_PLACA_VALUE);
+    setSinistroKey("");
     setStep("form");
   }
 
-  function salvarComRubrica(rubricaDataUrl: string) {
+  async function salvarComRubrica(rubricaDataUrl: string) {
     const textoFinal = texto.trim();
     const data = dataSaida.trim();
-    if (!tipo || !textoFinal) return;
+    if (!tipo || !textoFinal || saving) return;
 
     const motoristaNome = (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim();
     const placaFinal = placa === NAO_VINCULAR_PLACA_VALUE ? "" : placa.trim();
 
-    const sourceId = addUnlinkedOccurrence({
-      dataSaida: data,
-      tipo,
-      texto: textoFinal,
-      rubrica: rubricaDataUrl,
-      motorista: motoristaNome || undefined,
-      placa: placaFinal || undefined,
-    });
+    if (placaFinal && !sinistroKey) {
+      window.alert("Escolha o tipo de sinistro (igual ao checklist da vistoria).");
+      setStep("form");
+      return;
+    }
+    if (placaFinal && !motoristaNome) {
+      window.alert("É necessário estar identificado (motorista) para vincular a ocorrência à vistoria.");
+      setStep("form");
+      return;
+    }
 
-    pushAviso({
-      description: textoFinal,
-      placa: placaFinal || undefined,
-      source: placaFinal ? "ocorrencia_vtr" : "ocorrencia_desvinculada",
-      sourceId,
-    });
-    fechar();
+    setSaving(true);
+    try {
+      let vistoriaInspectionId: string | undefined;
+      let textoOcorrencia = textoFinal;
+
+      if (placaFinal && isChecklistKey(sinistroKey)) {
+        ensureVistoriaCloudStateSyncStarted();
+        if (!isVistoriaCloudStateHydrated()) {
+          window.alert("A sincronização de vistoria ainda está a carregar. Aguarde alguns segundos e tente novamente.");
+          return;
+        }
+        const iso = ptBrToIsoDate(normalizeLegacyDateToPtBr(data));
+        if (!iso) {
+          window.alert("Data inválida para gravar na vistoria.");
+          return;
+        }
+        const sinistroLabel =
+          CHECKLIST_ITEMS.find((i) => i.key === sinistroKey)?.label ?? sinistroKey;
+        textoOcorrencia = `[${sinistroLabel}] ${textoFinal}`;
+        vistoriaInspectionId = await appendVistoriaInspectionFromOcorrenciaVtr({
+          motorista: motoristaNome,
+          viatura: placaFinal,
+          inspectionDateIso: iso,
+          checklistKey: sinistroKey,
+          observacao: textoFinal,
+          rubricaDataUrl,
+        });
+      }
+
+      const sourceId = addUnlinkedOccurrence({
+        dataSaida: data,
+        tipo,
+        texto: textoOcorrencia,
+        rubrica: rubricaDataUrl,
+        motorista: motoristaNome || undefined,
+        placa: placaFinal || undefined,
+        checklistKey: placaFinal && sinistroKey ? sinistroKey : undefined,
+        vistoriaInspectionId,
+      });
+
+      pushAviso({
+        description: textoOcorrencia,
+        placa: placaFinal || undefined,
+        source: placaFinal ? "ocorrencia_vtr" : "ocorrencia_desvinculada",
+        sourceId,
+      });
+      fechar();
+    } catch (e) {
+      console.error("[SOT] Guardar ocorrência com VTR/vistoria:", e);
+      window.alert(
+        e instanceof Error
+          ? e.message
+          : "Não foi possível gravar a ocorrência na vistoria. Tente novamente.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   function concluirGuardar() {
@@ -109,6 +181,17 @@ export function DepartureOcorrenciasCreateModal({
     if (!/^\d{2}\/\d{2}\/\d{4}$/.test(data)) {
       window.alert("Indique a data no formato dd/mm/aaaa.");
       return;
+    }
+    if (comViatura && !sinistroKey) {
+      window.alert("Escolha o tipo de sinistro da viatura (Lanternagem, Elétrica, etc.).");
+      return;
+    }
+    if (comViatura) {
+      const motoristaNome = (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim();
+      if (!motoristaNome) {
+        window.alert("Faça login como motorista antes de registar ocorrência com viatura.");
+        return;
+      }
     }
 
     setRubricaPadKey((k) => k + 1);
@@ -127,7 +210,7 @@ export function DepartureOcorrenciasCreateModal({
       aria-modal="true"
       aria-labelledby={titleId}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) fechar();
+        if (e.target === e.currentTarget && !saving) fechar();
       }}
     >
       <div
@@ -172,8 +255,8 @@ export function DepartureOcorrenciasCreateModal({
         ) : step === "form" ? (
           <>
             <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
-              {tipo === "Ambulância" ? "Serviço" : "Administrativo"} — pode indicar a viatura sem estar
-              ligada a uma saída cadastrada (ou registar sem placa).
+              {tipo === "Ambulância" ? "Serviço" : "Administrativo"} — pode não vincular viatura, ou
+              vincular e escolher o tipo de sinistro (vai também para a vistoria).
             </p>
 
             <div className="mt-4 space-y-3">
@@ -197,10 +280,14 @@ export function DepartureOcorrenciasCreateModal({
                 <select
                   id={placaId}
                   value={placa}
-                  onChange={(e) => setPlaca(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setPlaca(next);
+                    if (next === NAO_VINCULAR_PLACA_VALUE) setSinistroKey("");
+                  }}
                   className="h-10 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"
                 >
-                  <option value={NAO_VINCULAR_PLACA_VALUE}>Não vincular placa</option>
+                  <option value={NAO_VINCULAR_PLACA_VALUE}>Não vincular viatura</option>
                   {placaOptions.map((v) => (
                     <option key={v} value={v}>
                       {v}
@@ -208,6 +295,34 @@ export function DepartureOcorrenciasCreateModal({
                   ))}
                 </select>
               </div>
+
+              {comViatura ? (
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium" htmlFor={sinistroId}>
+                    Tipo de sinistro
+                  </label>
+                  <select
+                    id={sinistroId}
+                    value={sinistroKey}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setSinistroKey(isChecklistKey(v) ? v : "");
+                    }}
+                    className="h-10 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"
+                  >
+                    <option value="">— Selecionar —</option>
+                    {CHECKLIST_ITEMS.map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                    Mesmos itens do checklist da vistoria. Só este item fica em «Alterações», com a
+                    descrição, rubrica e o seu nome.
+                  </p>
+                </div>
+              ) : null}
 
               <div className="space-y-1.5">
                 <label className="text-sm font-medium" htmlFor={textId}>
@@ -238,10 +353,17 @@ export function DepartureOcorrenciasCreateModal({
           </>
         ) : (
           <div className="mt-3">
+            {saving ? (
+              <p className="mb-2 text-sm text-[hsl(var(--muted-foreground))]">A gravar…</p>
+            ) : null}
             <OccurrenceRubricaCapturePanel
               padKey={rubricaPadKey}
-              onCancel={() => setStep("form")}
-              onConfirm={salvarComRubrica}
+              onCancel={() => {
+                if (!saving) setStep("form");
+              }}
+              onConfirm={(url) => {
+                void salvarComRubrica(url);
+              }}
             />
           </div>
         )}

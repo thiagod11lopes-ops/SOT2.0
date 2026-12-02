@@ -23,6 +23,13 @@ export type UnlinkedDepartureOccurrence = {
    * (ex.: «Ocorrências com VTR» no mobile).
    */
   placa?: string;
+  /**
+   * Item do checklist de vistoria (sinistro) quando a ocorrência com VTR
+   * também gera pendência em Situação das VTR / vistoria.
+   */
+  checklistKey?: string;
+  /** Id da vistoria criada a partir desta ocorrência (quando aplicável). */
+  vistoriaInspectionId?: string;
   /** Confirmações de recebimento (motoristas que entram). */
   rubricasRecebimento?: PassagemRecebimentoRubrica[];
 };

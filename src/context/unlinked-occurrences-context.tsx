@@ -34,6 +34,8 @@ type UnlinkedOccurrencesContextValue = {
     rubrica?: string;
     motorista?: string;
     placa?: string;
+    checklistKey?: string;
+    vistoriaInspectionId?: string;
   }) => string | undefined;
   /**
    * Substitui passagens de serviço do dia: remove os ids indicados e grava a nova
@@ -156,12 +158,16 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       rubrica?: string;
       motorista?: string;
       placa?: string;
+      checklistKey?: string;
+      vistoriaInspectionId?: string;
     }) => {
       const texto = args.texto.trim();
       const dataSaida = args.dataSaida.trim();
       const rubrica = (args.rubrica ?? "").trim();
       const motorista = (args.motorista ?? "").trim();
       const placa = (args.placa ?? "").trim();
+      const checklistKey = (args.checklistKey ?? "").trim();
+      const vistoriaInspectionId = (args.vistoriaInspectionId ?? "").trim();
       if (!texto || !dataSaida) return undefined;
 
       bumpLocalMutation(); // Sinaliza uma mutação local para potencialmente suprimir o remoto por um tempo
@@ -174,6 +180,8 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
         rubrica,
         motorista: motorista || undefined,
         placa: placa || undefined,
+        checklistKey: checklistKey || undefined,
+        vistoriaInspectionId: vistoriaInspectionId || undefined,
         createdAt: Date.now(),
       };
 

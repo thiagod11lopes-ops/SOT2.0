@@ -29,6 +29,7 @@ import {
   aceitouPorLoginForOccurrence,
   findAvisoForOccurrence,
 } from "../lib/novaOcorrenciaAvisos";
+import { CHECKLIST_ITEMS, isChecklistKey } from "../lib/vistoriaInspectionShared";
 
 interface Occurrence {
   id: string;
@@ -40,6 +41,8 @@ interface Occurrence {
   motorista: string;
   rubricas?: string[];
   isUnlinked: boolean;
+  /** Item do checklist / tipo de sinistro (ocorrência com VTR → vistoria). */
+  checklistKey?: string;
   /** Linha só do aviso «Nova ocorrência» (ex.: obs. de recebimento), sem registo de saída. */
   isAvisoPendente?: boolean;
 }
@@ -53,6 +56,7 @@ interface UnlinkedOccurrencePayload {
   rubrica?: string;
   motorista?: string;
   placa?: string;
+  checklistKey?: string;
 }
 
 function isUnlinkedOccurrenceId(id: string): boolean {
@@ -183,6 +187,8 @@ export function OcorrenciasPage() {
           const rawItems = (payload as { items: UnlinkedOccurrencePayload[] }).items;
           const extractedUnlinked: Occurrence[] = rawItems.map((item) => {
             const placa = typeof item.placa === "string" ? item.placa.trim() : "";
+            const checklistKey =
+              typeof item.checklistKey === "string" ? item.checklistKey.trim() : "";
             return {
               id: item.id,
               dataLabel: normalizeLegacyDateToPtBr(item.dataSaida) || "—",
@@ -194,6 +200,7 @@ export function OcorrenciasPage() {
               motorista: formatMotoristaLabel(item.motorista),
               rubricas: item.rubrica ? [item.rubrica] : undefined,
               isUnlinked: true,
+              checklistKey: checklistKey || undefined,
             };
           });
           setUnlinkedOccurrences(extractedUnlinked);
@@ -356,19 +363,27 @@ export function OcorrenciasPage() {
                         <p className="line-clamp-3 text-sm leading-snug text-[hsl(var(--foreground))]">
                           {occurrence.description}
                         </p>
-                        {pendente ? (
-                          <span className="mt-1.5 inline-flex rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-                            Aguardando aceite
-                          </span>
-                        ) : occurrence.isUnlinked && !occurrence.placa ? (
-                          <span className="mt-1.5 inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
-                            Sem saída
-                          </span>
-                        ) : occurrence.isUnlinked && occurrence.placa ? (
-                          <span className="mt-1.5 inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
-                            VTR sem saída
-                          </span>
-                        ) : null}
+                        <span className="mt-1.5 flex flex-wrap gap-1.5">
+                          {occurrence.checklistKey && isChecklistKey(occurrence.checklistKey) ? (
+                            <span className="inline-flex rounded-md bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">
+                              {CHECKLIST_ITEMS.find((i) => i.key === occurrence.checklistKey)?.label ??
+                                occurrence.checklistKey}
+                            </span>
+                          ) : null}
+                          {pendente ? (
+                            <span className="inline-flex rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                              Aguardando aceite
+                            </span>
+                          ) : occurrence.isUnlinked && !occurrence.placa ? (
+                            <span className="inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                              Sem saída
+                            </span>
+                          ) : occurrence.isUnlinked && occurrence.placa ? (
+                            <span className="inline-flex rounded-md bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                              VTR → vistoria
+                            </span>
+                          ) : null}
+                        </span>
                       </div>
                     </TableCell>
                     <TableCell>

@@ -145,7 +145,7 @@ const CHECKLIST_KEY_SET = new Set<ChecklistKey>(
   ] as ChecklistKey[],
 );
 
-function isChecklistKey(k: unknown): k is ChecklistKey {
+export function isChecklistKey(k: unknown): k is ChecklistKey {
   return typeof k === "string" && CHECKLIST_KEY_SET.has(k as ChecklistKey);
 }
 
@@ -759,4 +759,81 @@ export async function appendVistoriaInspection(inspection: VistoriaInspection): 
   }
   await updateVistoriaCloudState((state) => ({ ...state, inspections: [...state.inspections, inspection] }));
   notifyVistoriaInspectionsChanged();
+}
+
+export function newVistoriaInspectionId(): string {
+  return `vi-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/**
+ * Cria uma vistoria a partir de ocorrência com VTR: só o item de sinistro em «Alterações»,
+ * com observação, rubrica e nome de quem preencheu; restantes itens em OK.
+ */
+export async function appendVistoriaInspectionFromOcorrenciaVtr(args: {
+  motorista: string;
+  viatura: string;
+  /** yyyy-mm-dd */
+  inspectionDateIso: string;
+  checklistKey: ChecklistKey;
+  observacao: string;
+  rubricaDataUrl: string;
+}): Promise<string> {
+  const motorista = args.motorista.trim();
+  const viatura = args.viatura.trim();
+  const inspectionDate = args.inspectionDateIso.trim();
+  const observacao = args.observacao.trim();
+  const rubricaDataUrl = args.rubricaDataUrl.trim();
+  if (!motorista || !viatura || !inspectionDate || !observacao) {
+    throw new Error("Dados incompletos para gravar vistoria a partir da ocorrência.");
+  }
+  if (!isChecklistKey(args.checklistKey)) {
+    throw new Error("Tipo de sinistro inválido.");
+  }
+
+  ensureVistoriaCloudStateSyncStarted();
+  if (!isVistoriaCloudStateHydrated()) {
+    throw new Error("A sincronização de vistoria ainda está a carregar. Aguarde e tente novamente.");
+  }
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    throw new Error("Sem conexão: a vistoria grava apenas com internet.");
+  }
+
+  const id = newVistoriaInspectionId();
+  const checklist = checklistComOkPorDefeito(emptyChecklist());
+  checklist[args.checklistKey] = "Alterações";
+  const checklistNotes = emptyChecklistNotes();
+  checklistNotes[args.checklistKey] = observacao;
+
+  let rubricaStored = rubricaDataUrl || undefined;
+  if (rubricaDataUrl) {
+    try {
+      const { saveVistoriaRubricaByInspectionId } = await import("./firebase/vistoriaRubricaFirestore");
+      const { buildVistoriaRubricaRef } = await import("./rubricaDrawing");
+      await saveVistoriaRubricaByInspectionId({
+        inspectionId: id,
+        kind: "comum",
+        dataUrl: rubricaDataUrl,
+      });
+      rubricaStored = buildVistoriaRubricaRef(id, "comum");
+    } catch (e) {
+      console.warn("[SOT] Rubrica da ocorrência VTR: fallback inline após falha no storage:", e);
+      rubricaStored = rubricaDataUrl;
+    }
+  }
+
+  const inspection: VistoriaInspection = {
+    id,
+    motorista,
+    viatura,
+    inspectionDate,
+    localizacaoViatura: "A Bordo",
+    checklist,
+    checklistNotes,
+    createdAt: Date.now(),
+    rubrica: rubricaStored,
+    origemMobile: true,
+  };
+
+  await appendVistoriaInspection(inspection);
+  return id;
 }
