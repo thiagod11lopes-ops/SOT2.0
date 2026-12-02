@@ -255,7 +255,7 @@ function PassagemChecklistNomes({
 export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegistro> }) {
   const { setActiveTab, requestFleetManutencoesTab, requestFleetOcorrenciasTab, requestAvisosFainasGeraisOpen } =
     useAppTab();
-  const { ultimoPendente, pendentes } = useNovaOcorrenciaAvisos();
+  const { pendentes } = useNovaOcorrenciaAvisos();
   const [novaOcorrenciaModalOpen, setNovaOcorrenciaModalOpen] = useState(false);
   const { items } = useCatalogItems();
   const { departures } = useDepartures();
@@ -1027,31 +1027,34 @@ export function Dashboard({ mapaOleo }: { mapaOleo: Record<string, TrocaOleoRegi
           </Card>
         ) : null}
 
-        {ultimoPendente ? (
-          <button
-            type="button"
-            className={cn(
-              "home-nova-ocorrencia-blink w-full rounded-xl border border-amber-500/50 px-4 py-3 text-left shadow-sm",
-              departuresTableShadowClass,
-            )}
-            onClick={() => setNovaOcorrenciaModalOpen(true)}
-            aria-label="Abrir lista de novas ocorrências"
-          >
-            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-800">
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-                Nova ocorrência
-              </span>
-              <span className="text-sm font-medium text-[hsl(var(--foreground))]">
-                {ultimoPendente.description}
-              </span>
-              {pendentes.length > 1 ? (
-                <span className="text-xs text-[hsl(var(--muted-foreground))]">
-                  (+{pendentes.length - 1} {pendentes.length === 2 ? "outra" : "outras"} — toque para ver todas)
+        {pendentes.length > 0 ? (
+          <div className="flex w-full flex-col gap-2" aria-label="Alertas de novas ocorrências">
+            {pendentes.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className={cn(
+                  "home-nova-ocorrencia-blink w-full rounded-xl border px-4 py-3 text-left",
+                  departuresTableShadowClass,
+                )}
+                onClick={() => setNovaOcorrenciaModalOpen(true)}
+                aria-label={`Nova ocorrência: ${a.description}`}
+              >
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="home-nova-ocorrencia-blink-label inline-flex items-center gap-1.5 text-sm font-bold">
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+                    Nova ocorrência
+                  </span>
+                  <span className="home-nova-ocorrencia-blink-text text-sm font-medium whitespace-pre-wrap">
+                    {a.description}
+                  </span>
+                  {a.placa ? (
+                    <span className="home-nova-ocorrencia-blink-meta font-mono text-xs">{a.placa}</span>
+                  ) : null}
                 </span>
-              ) : null}
-            </span>
-          </button>
+              </button>
+            ))}
+          </div>
         ) : null}
       </section>
 
