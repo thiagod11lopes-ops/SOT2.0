@@ -15,7 +15,6 @@ import { departureEditLoginInitial } from "../lib/departureEditAccess";
 import { formatKmThousandsPtBr } from "../lib/kmInput";
 import { formatKmSaidaPrefillFromKmAtualViatura } from "../lib/oilMaintenance";
 import { isDepartureKmFieldsEditableByDate } from "../lib/dateFormat";
-import { primaryPlacaFromViaturasField } from "../lib/viaturaPlaca";
 import { departuresTableShadowClass } from "../lib/uiShadows";
 import { normalize24hTimeWithCaret } from "../lib/timeInput";
 import { isRubricaImageDataUrl } from "../lib/rubricaDrawing";
