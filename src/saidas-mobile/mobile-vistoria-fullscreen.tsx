@@ -60,7 +60,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** Fluxo avulso: após senha no layout, escolhe-se viatura e abre-se o formulário para este motorista (sem exigir «S» na escala). */
   administrativeVistoriadorMotorista?: string | null;
-  /** Modo exemplo: abre formulário pré-preenchido e não grava ao confirmar. */
+  /** Modo exemplo: lista 2 motoristas com placas vermelhas; formulário demo sem gravação. */
   demoMode?: boolean;
   demoMotorista?: string | null;
 };
@@ -210,21 +210,9 @@ export function MobileVistoriaFullscreen({
 
   useEffect(() => {
     if (!open || !demoMode) return;
-    const motorista =
-      (demoMotorista ?? "").trim() || loadActiveMobileMotorista()?.trim() || "2°SG Thiago Lopes";
-    const viatura = viaturasCatalogo[0] || "EXM-0D01";
-    const checklist = checklistComOkPorDefeito(emptyChecklist());
-    checklist.eletricaLuzes = "Alterações";
-    const notes = emptyChecklistNotes();
-    notes.eletricaLuzes = `${MOBILE_DEMO_MARKER} Farol baixo direito intermitente (demonstração). Ao confirmar, nada será gravado.`;
-    setFormMotorista(motorista);
-    setFormViatura(viatura);
-    setLocalizacaoViatura("A Bordo");
-    setInspectionChecklist(checklist);
-    setInspectionChecklistNotes(notes);
-    setView("form");
+    setView("list");
     inspectionFormDirtyRef.current = false;
-  }, [open, demoMode, demoMotorista, viaturasCatalogo]);
+  }, [open, demoMode]);
 
   useEffect(() => {
     if (!open || !cloudHydrated) return;
@@ -289,6 +277,71 @@ export function MobileVistoriaFullscreen({
       )
       .sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [bundle, selectedDate, viaturasPorMotorista, substituicoesSelectedDate]);
+
+  /** Lista fictícia (2 motoristas + placas reais) só no modo exemplo — placas sempre vermelhas. */
+  const demoListaMotoristas = useMemo(() => {
+    if (!demoMode) return [] as { motorista: string; viaturas: string[] }[];
+    const nomes = motoristasCatalogo.length > 0 ? motoristasCatalogo : catalogItems.motoristas;
+    const placas =
+      viaturasCatalogo.length > 0
+        ? viaturasCatalogo
+        : [...(catalogItems.ambulancias ?? []), ...(catalogItems.viaturasAdministrativas ?? [])]
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+    const thiagoKey = "thiago lopes";
+    const thiagoFromCatalog = nomes.find((n) => normalizeDriverKey(n).includes(thiagoKey));
+    const thiagoFromSession = (demoMotorista ?? "").trim() || loadActiveMobileMotorista()?.trim() || "";
+    const thiagoNome =
+      thiagoFromCatalog ||
+      (thiagoFromSession && normalizeDriverKey(thiagoFromSession).includes(thiagoKey)
+        ? thiagoFromSession
+        : "") ||
+      "2°SG Thiago Lopes";
+
+    const outroNome =
+      nomes.find((n) => {
+        const nk = normalizeDriverKey(n);
+        return nk && nk !== normalizeDriverKey(thiagoNome) && !nk.includes(thiagoKey);
+      }) || "2°SG Gerson Rocha";
+
+    const placasThiagoResp = resolveViaturasParaMotoristaEscalaNoDia(
+      thiagoNome,
+      viaturasPorMotorista,
+      substituicoesSelectedDate,
+    );
+    const placasOutroResp = resolveViaturasParaMotoristaEscalaNoDia(
+      outroNome,
+      viaturasPorMotorista,
+      substituicoesSelectedDate,
+    );
+
+    const placaThiago =
+      placasThiagoResp[0] ||
+      placas.find((p) => /LSB-8C53/i.test(p)) ||
+      placas[0] ||
+      "LSB-8C53";
+    const placaOutro =
+      placasOutroResp.find((p) => p.trim().toLowerCase() !== placaThiago.trim().toLowerCase()) ||
+      placas.find((p) => p.trim().toLowerCase() !== placaThiago.trim().toLowerCase()) ||
+      placas[1] ||
+      placaThiago;
+
+    return [
+      { motorista: thiagoNome, viaturas: [placaThiago] },
+      { motorista: outroNome, viaturas: [placaOutro] },
+    ];
+  }, [
+    demoMode,
+    demoMotorista,
+    motoristasCatalogo,
+    viaturasCatalogo,
+    catalogItems.motoristas,
+    catalogItems.ambulancias,
+    catalogItems.viaturasAdministrativas,
+    viaturasPorMotorista,
+    substituicoesSelectedDate,
+  ]);
 
   /** Data da vistoria = data do filtro das saídas (dd/mm/aaaa) sempre que abrir o painel ou mudar o filtro. */
   useEffect(() => {
@@ -400,11 +453,27 @@ export function MobileVistoriaFullscreen({
 
   function inspectionFeitaPara(motorista: string, viatura: string): boolean {
     void motorista;
+    if (demoMode) return false;
     return inspections.some(
       (i) =>
         i.inspectionDate === selectedDate &&
         i.viatura.trim() === viatura.trim(),
     );
+  }
+
+  function openDemoForm(motorista: string, viatura: string) {
+    inspectionFormDirtyRef.current = false;
+    const checklist = checklistComOkPorDefeito(emptyChecklist());
+    checklist.eletricaLuzes = "Alterações";
+    const notes = emptyChecklistNotes();
+    notes.eletricaLuzes = `${MOBILE_DEMO_MARKER} Farol baixo direito intermitente (demonstração). Ao confirmar, nada será gravado.`;
+    setFormMotorista(motorista.trim());
+    setFormViatura(viatura.trim());
+    setLocalizacaoViatura("A Bordo");
+    setInspectionChecklist(checklist);
+    setInspectionChecklistNotes(notes);
+    adminFormSnapshotRef.current = null;
+    setView("form");
   }
 
   function abrirFormularioAdministrativo() {
@@ -458,6 +527,10 @@ export function MobileVistoriaFullscreen({
   }
 
   function beginDriverConfirmForPlate(motorista: string, viatura: string) {
+    if (demoMode) {
+      openDemoForm(motorista, viatura);
+      return;
+    }
     setDriverConfirmExpectedMotorista(motorista.trim());
     setDriverConfirmViatura(viatura.trim());
     setDriverConfirmUseDifferent(false);
@@ -902,7 +975,38 @@ export function MobileVistoriaFullscreen({
               </label>
             </div>
 
-            {bundleLoading ? (
+            {demoMode ? (
+              <>
+                <p className="mb-3 text-sm text-[hsl(var(--muted-foreground))]">
+                  Demonstração: dois motoristas com placas vermelhas (pendentes). Toque na placa do{" "}
+                  <strong>Thiago Lopes</strong> para treinar a vistoria — nada será gravado.
+                </p>
+                <ul className="space-y-3" role="list">
+                  {demoListaMotoristas.map((row) => (
+                    <li
+                      key={row.motorista}
+                      className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]/80 p-3 shadow-sm"
+                    >
+                      <p className="mb-2 text-sm font-semibold text-[hsl(var(--foreground))]">
+                        {row.motorista}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {row.viaturas.map((viatura) => (
+                          <button
+                            key={`${row.motorista}-${viatura}`}
+                            type="button"
+                            className="min-h-11 rounded-xl border border-red-600/90 bg-red-500 px-3 py-2 text-sm font-semibold text-white active:scale-[0.98]"
+                            onClick={() => beginDriverConfirmForPlate(row.motorista, viatura)}
+                          >
+                            {viatura}
+                          </button>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : bundleLoading ? (
               <p className="text-sm text-[hsl(var(--muted-foreground))]">A carregar escala de serviço…</p>
             ) : !bundle ? (
               <p className="text-sm text-[hsl(var(--muted-foreground))]">
@@ -951,10 +1055,12 @@ export function MobileVistoriaFullscreen({
               </ul>
             )}
 
+            {demoMode ? null : (
             <p className="mt-4 text-xs text-[hsl(var(--muted-foreground))]">
               Viaturas em verde já têm vistoria guardada para {formatIsoDatePtBr(selectedDate)}. Toque para abrir o
               formulário.
             </p>
+            )}
           </div>
           ) : view === "adminViatura" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 min-[480px]:px-4">
