@@ -25,10 +25,14 @@ export const VISTORIA_PENDENCIA_MINUTO = 0;
 
 export type MobilePassagemPendenciaMotivo = "passar" | "receber" | "ambos";
 
+export type MobilePassagemBotaoRotulo = "Passagem de serviço" | "Recebimento de serviço";
+
 export type MobileMotoristaPendencias = {
   passagemPendente: boolean;
   passagemMotivo: MobilePassagemPendenciaMotivo | null;
   passagemMensagem: string;
+  /** Texto do chip: passar vs receber. */
+  passagemBotaoRotulo: MobilePassagemBotaoRotulo;
   vistoriaPendente: boolean;
   vistoriaPlacas: string[];
   vistoriaMensagem: string;
@@ -39,10 +43,27 @@ function emptyPendencias(): MobileMotoristaPendencias {
     passagemPendente: false,
     passagemMotivo: null,
     passagemMensagem: "",
+    passagemBotaoRotulo: "Passagem de serviço",
     vistoriaPendente: false,
     vistoriaPlacas: [],
     vistoriaMensagem: "",
   };
+}
+
+export function resolvePassagemBotaoRotulo(args: {
+  papel: "sair" | "entrar" | "ambos" | "nenhum";
+  precisaPassar: boolean;
+  precisaReceber: boolean;
+}): MobilePassagemBotaoRotulo {
+  if (args.papel === "entrar") return "Recebimento de serviço";
+  if (args.papel === "sair") return "Passagem de serviço";
+  if (args.papel === "ambos") {
+    if (args.precisaPassar && !args.precisaReceber) return "Passagem de serviço";
+    if (args.precisaReceber && !args.precisaPassar) return "Recebimento de serviço";
+    if (args.precisaPassar) return "Passagem de serviço";
+    return "Recebimento de serviço";
+  }
+  return "Passagem de serviço";
 }
 
 function motoristaTemServicoMarcacaoS(
@@ -99,9 +120,10 @@ export function resolveMobileMotoristaPendencias(args: {
 
   let precisaPassar = false;
   let precisaReceber = false;
+  let papel: "sair" | "entrar" | "ambos" | "nenhum" = "nenhum";
 
   if (isoDe && isPassagemChecklistVigente(isoDe)) {
-    const papel = resolvePassagemPapelEscala(args.bundle, motorista, de, para);
+    papel = resolvePassagemPapelEscala(args.bundle, motorista, de, para);
     if (papel === "sair" || papel === "ambos") {
       const minhas = listPassagensServicoDoMotoristaNoDia(args.unlinkedItems, de, motorista);
       precisaPassar = minhas.length === 0;
@@ -109,6 +131,8 @@ export function resolveMobileMotoristaPendencias(args: {
     if (papel === "entrar" || papel === "ambos") {
       precisaReceber = !motoristaJaConfirmouRecebimentoNoDia(args.unlinkedItems, de, motorista);
     }
+  } else if (isoDe) {
+    papel = resolvePassagemPapelEscala(args.bundle, motorista, de, para);
   }
 
   let passagemMotivo: MobilePassagemPendenciaMotivo | null = null;
@@ -117,6 +141,11 @@ export function resolveMobileMotoristaPendencias(args: {
   else if (precisaReceber) passagemMotivo = "receber";
 
   const passagemPendente = passagemMotivo != null;
+  const passagemBotaoRotulo = resolvePassagemBotaoRotulo({
+    papel,
+    precisaPassar,
+    precisaReceber,
+  });
   let passagemMensagem = "";
   if (passagemMotivo === "passar") {
     passagemMensagem = `${motorista}: falta registar a passagem de serviço (${de} → ${para}).`;
@@ -158,6 +187,7 @@ export function resolveMobileMotoristaPendencias(args: {
     passagemPendente,
     passagemMotivo,
     passagemMensagem,
+    passagemBotaoRotulo,
     vistoriaPendente,
     vistoriaPlacas,
     vistoriaMensagem,

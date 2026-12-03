@@ -973,6 +973,7 @@ export function SaidasLayout() {
           demoHighlightKind={demoLaunchKind}
           pulsePassagemPendente={motoristaPendencias.passagemPendente}
           pulseVistoriaPendente={motoristaPendencias.vistoriaPendente}
+          passagemBotaoRotulo={motoristaPendencias.passagemBotaoRotulo}
           onLogout={handleLogoutMotoristaMobile}
           onDetalheServico={() => setDetalheServicoOpen(true)}
           onVistoria={() => {

@@ -31,6 +31,8 @@ type Props = {
   pulsePassagemPendente?: boolean;
   /** Fora do modo exemplo: piscar Vistoria por pendência real (após 15h). */
   pulseVistoriaPendente?: boolean;
+  /** Rótulo do chip: Passagem vs Recebimento. */
+  passagemBotaoRotulo?: string;
   onLogout: () => void;
   onDetalheServico: () => void;
   onVistoria: () => void;
@@ -51,6 +53,7 @@ export function SaidasMobileHeader({
   demoHighlightKind = null,
   pulsePassagemPendente = false,
   pulseVistoriaPendente = false,
+  passagemBotaoRotulo = "Passagem de serviço",
   onLogout,
   onDetalheServico,
   onVistoria,
@@ -73,6 +76,12 @@ export function SaidasMobileHeader({
   const pulseVistoria =
     highlight === "vistoria" || (pulseVistoriaPendente && !demoActive);
   const pulseOcorrencias = highlight === "ocorrencia_vtr";
+  const passagemLabel =
+    highlight === "recebimento"
+      ? "Recebimento de serviço"
+      : highlight === "passagem"
+        ? "Passagem de serviço"
+        : (passagemBotaoRotulo.trim() || "Passagem de serviço");
 
   useEffect(() => {
     const sync = () => {
@@ -206,7 +215,7 @@ export function SaidasMobileHeader({
             Ocorrências com VTR
           </button>
         </nav>
-        <nav className="saidas-mobile-header-row saidas-mobile-header-row--passagem" aria-label="Passagem de serviço">
+        <nav className="saidas-mobile-header-row saidas-mobile-header-row--passagem" aria-label={passagemLabel}>
           <button
             type="button"
             onClick={onPassagemServico}
@@ -215,7 +224,7 @@ export function SaidasMobileHeader({
               pulsePassagem && "saidas-mobile-header-chip--demo-pulse",
             )}
           >
-            Passagem de serviço
+            {passagemLabel}
           </button>
         </nav>
 
