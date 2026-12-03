@@ -48,7 +48,11 @@ import {
   requestNotificationPermissionIfNeeded,
   showLocalAlarmNotification,
 } from "../lib/mobilePushNotifications";
-import type { MobileDemoExampleKind } from "../lib/mobileDemoExamples";
+import {
+  getMobileDemoKind,
+  MOBILE_DEMO_MODE_EVENT,
+  type MobileDemoExampleKind,
+} from "../lib/mobileDemoExamples";
 import {
   disableMobilePushSubscriptionForMotorista,
   saveMobilePushSubscriptionForMotorista,
@@ -156,7 +160,15 @@ export function SaidasLayout() {
   const [ocorrenciasModalOpen, setOcorrenciasModalOpen] = useState(false);
   const [passagemServicoOpen, setPassagemServicoOpen] = useState(false);
   const [vistoriaMobileOpen, setVistoriaMobileOpen] = useState(false);
-  const [demoLaunchKind, setDemoLaunchKind] = useState<MobileDemoExampleKind | null>(null);
+  const [demoLaunchKind, setDemoLaunchKind] = useState<MobileDemoExampleKind | null>(
+    () => getMobileDemoKind(),
+  );
+
+  useEffect(() => {
+    const sync = () => setDemoLaunchKind(getMobileDemoKind());
+    window.addEventListener(MOBILE_DEMO_MODE_EVENT, sync);
+    return () => window.removeEventListener(MOBILE_DEMO_MODE_EVENT, sync);
+  }, []);
   const [vistoriaAdministrativaMotorista, setVistoriaAdministrativaMotorista] = useState<string | null>(null);
   const [vistoriaAdminModalOpen, setVistoriaAdminModalOpen] = useState(false);
   const [vistoriaAdminMotoristaId, setVistoriaAdminMotoristaId] = useState("");
@@ -871,10 +883,7 @@ export function SaidasLayout() {
         open={vistoriaMobileOpen}
         onOpenChange={(next) => {
           setVistoriaMobileOpen(next);
-          if (!next) {
-            setVistoriaAdministrativaMotorista(null);
-            if (demoLaunchKind === "vistoria") setDemoLaunchKind(null);
-          }
+          if (!next) setVistoriaAdministrativaMotorista(null);
         }}
         administrativeVistoriadorMotorista={vistoriaAdministrativaMotorista}
         demoMode={demoLaunchKind === "vistoria"}
@@ -887,10 +896,7 @@ export function SaidasLayout() {
       />
       <DepartureOcorrenciasCreateModal
         open={ocorrenciasModalOpen}
-        onOpenChange={(next) => {
-          setOcorrenciasModalOpen(next);
-          if (!next && demoLaunchKind === "ocorrencia_vtr") setDemoLaunchKind(null);
-        }}
+        onOpenChange={setOcorrenciasModalOpen}
         defaultDatePtBr={filterDatePtBr}
         viaturasAdministrativas={catalogItems.viaturasAdministrativas}
         ambulancias={catalogItems.ambulancias}
@@ -900,15 +906,7 @@ export function SaidasLayout() {
       />
       <PassagemServicoModal
         open={passagemServicoOpen}
-        onOpenChange={(next) => {
-          setPassagemServicoOpen(next);
-          if (
-            !next &&
-            (demoLaunchKind === "passagem" || demoLaunchKind === "recebimento")
-          ) {
-            setDemoLaunchKind(null);
-          }
-        }}
+        onOpenChange={setPassagemServicoOpen}
         defaultDatePtBr={filterDatePtBr}
         motoristaLogado={motoristaLogadoMobile}
         demoKind={
@@ -926,18 +924,16 @@ export function SaidasLayout() {
           showDemoExamples={superuserAuth}
           onDemoLaunch={(kind) => {
             setDemoLaunchKind(kind);
-            if (kind === "passagem" || kind === "recebimento") {
-              setPassagemServicoOpen(true);
-            } else if (kind === "ocorrencia_vtr") {
-              setOcorrenciasModalOpen(true);
-            } else if (kind === "vistoria") {
-              setVistoriaAdministrativaMotorista(null);
-              setVistoriaMobileOpen(true);
-            }
           }}
+          demoHighlightKind={demoLaunchKind}
           onLogout={handleLogoutMotoristaMobile}
           onDetalheServico={() => setDetalheServicoOpen(true)}
-          onVistoria={openVistoriaWithFirebaseProgress}
+          onVistoria={() => {
+            if (demoLaunchKind === "vistoria") {
+              setVistoriaAdministrativaMotorista(null);
+            }
+            openVistoriaWithFirebaseProgress();
+          }}
           onOcorrencias={() => setOcorrenciasModalOpen(true)}
           onPassagemServico={() => setPassagemServicoOpen(true)}
           onVistoriaAdministrativa={() => {

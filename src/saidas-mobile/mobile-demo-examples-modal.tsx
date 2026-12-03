@@ -10,7 +10,7 @@ import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Após activar o modo, abre o fluxo correspondente. */
+  /** Após activar o modo, destaca o botão a clicar (não abre o fluxo). */
   onLaunch: (kind: MobileDemoExampleKind) => void;
 };
 
@@ -47,7 +47,8 @@ export function MobileDemoExamplesModal({ open, onOpenChange, onLaunch }: Props)
           Modo exemplo
         </h2>
         <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
-          Abre o fluxo com o motorista logado para demonstração. Ao finalizar, nada é gravado.
+          O botão correspondente fica a piscar a laranja — toque nele para iniciar. Ao finalizar, nada
+          é gravado.
         </p>
         <label className="mt-4 flex flex-col gap-1.5 text-left">
           <span className="text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">

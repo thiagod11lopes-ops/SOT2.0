@@ -4,6 +4,7 @@ import { Button } from "../components/ui/button";
 import { CloudSyncIndicator } from "../components/cloud-sync-indicator";
 import {
   deactivateMobileDemoMode,
+  getMobileDemoKind,
   isMobileDemoModeActive,
   MOBILE_DEMO_MODE_EVENT,
   type MobileDemoExampleKind,
@@ -22,8 +23,10 @@ type Props = {
   onOperarComoChange?: (motorista: string) => void;
   /** Superutilizador (e-mail): botão de dados de exemplo. */
   showDemoExamples?: boolean;
-  /** Abre o fluxo de demonstração escolhido. */
+  /** Activa o modo exemplo e destaca o botão a clicar. */
   onDemoLaunch?: (kind: MobileDemoExampleKind) => void;
+  /** Tipo activo para animação laranja no chip correspondente. */
+  demoHighlightKind?: MobileDemoExampleKind | null;
   onLogout: () => void;
   onDetalheServico: () => void;
   onVistoria: () => void;
@@ -41,6 +44,7 @@ export function SaidasMobileHeader({
   onOperarComoChange,
   showDemoExamples = false,
   onDemoLaunch,
+  demoHighlightKind = null,
   onLogout,
   onDetalheServico,
   onVistoria,
@@ -52,12 +56,17 @@ export function SaidasMobileHeader({
   const [operarComoOpen, setOperarComoOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [demoActive, setDemoActive] = useState(() => isMobileDemoModeActive());
+  const [demoKind, setDemoKind] = useState<MobileDemoExampleKind | null>(() => getMobileDemoKind());
   const showOperarComo =
     Boolean(operarComoOptions && operarComoOptions.length > 0 && onOperarComoChange);
   const ativo = motoristaLogado?.trim() || "";
+  const highlight = demoHighlightKind ?? demoKind;
 
   useEffect(() => {
-    const sync = () => setDemoActive(isMobileDemoModeActive());
+    const sync = () => {
+      setDemoActive(isMobileDemoModeActive());
+      setDemoKind(getMobileDemoKind());
+    };
     window.addEventListener(MOBILE_DEMO_MODE_EVENT, sync);
     return () => window.removeEventListener(MOBILE_DEMO_MODE_EVENT, sync);
   }, []);
@@ -71,6 +80,7 @@ export function SaidasMobileHeader({
     if (demoActive) {
       deactivateMobileDemoMode();
       setDemoActive(false);
+      setDemoKind(null);
       return;
     }
     setDemoOpen(true);
@@ -166,14 +176,20 @@ export function SaidasMobileHeader({
           <button
             type="button"
             onClick={onVistoria}
-            className="saidas-mobile-header-chip saidas-mobile-header-chip--vistoria"
+            className={cn(
+              "saidas-mobile-header-chip saidas-mobile-header-chip--vistoria",
+              highlight === "vistoria" && "saidas-mobile-header-chip--demo-pulse",
+            )}
           >
             Vistoria
           </button>
           <button
             type="button"
             onClick={onOcorrencias}
-            className="saidas-mobile-header-chip saidas-mobile-header-chip--ocorrencias"
+            className={cn(
+              "saidas-mobile-header-chip saidas-mobile-header-chip--ocorrencias",
+              highlight === "ocorrencia_vtr" && "saidas-mobile-header-chip--demo-pulse",
+            )}
           >
             Ocorrências com VTR
           </button>
@@ -182,7 +198,11 @@ export function SaidasMobileHeader({
           <button
             type="button"
             onClick={onPassagemServico}
-            className="saidas-mobile-header-chip saidas-mobile-header-chip--passagem"
+            className={cn(
+              "saidas-mobile-header-chip saidas-mobile-header-chip--passagem",
+              (highlight === "passagem" || highlight === "recebimento") &&
+                "saidas-mobile-header-chip--demo-pulse",
+            )}
           >
             Passagem de serviço
           </button>
@@ -262,6 +282,7 @@ export function SaidasMobileHeader({
           onOpenChange={setDemoOpen}
           onLaunch={(kind) => {
             setDemoActive(true);
+            setDemoKind(kind);
             onDemoLaunch?.(kind);
           }}
         />

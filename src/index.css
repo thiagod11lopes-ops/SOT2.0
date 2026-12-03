@@ -1440,6 +1440,32 @@ html.siad-mobile-shell #root {
   background: hsl(152 58% 42% / 0.12);
 }
 
+@keyframes saidas-mobile-demo-chip-pulse {
+  0%,
+  100% {
+    background-color: hsl(28 95% 48% / 0.22);
+    border-color: hsl(28 95% 48% / 0.85);
+    box-shadow: 0 0 0 0 hsl(28 95% 48% / 0.45);
+    color: hsl(24 100% 28%);
+  }
+  50% {
+    background-color: hsl(28 95% 48% / 0.55);
+    border-color: hsl(28 95% 42%);
+    box-shadow: 0 0 0 6px hsl(28 95% 48% / 0);
+    color: hsl(24 100% 22%);
+  }
+}
+
+.saidas-mobile-header-chip--demo-pulse {
+  z-index: 1;
+  animation: saidas-mobile-demo-chip-pulse 1.05s ease-in-out infinite;
+  font-weight: 800;
+}
+
+.saidas-mobile-header-chip--demo-pulse::before {
+  background: linear-gradient(90deg, hsl(28 95% 48%), hsl(28 95% 48% / 0.35)) !important;
+}
+
 .saidas-mobile-header-session {
   display: flex;
   width: 100%;
