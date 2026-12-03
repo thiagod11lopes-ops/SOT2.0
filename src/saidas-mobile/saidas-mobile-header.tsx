@@ -1,7 +1,8 @@
-import { ShieldCheck, UserPlus, UsersRound } from "lucide-react";
+import { FlaskConical, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { CloudSyncIndicator } from "../components/cloud-sync-indicator";
+import { MobileDemoExamplesModal } from "./mobile-demo-examples-modal";
 import { SaidasHeaderEscalaPao } from "./saidas-header-escala-pao";
 import { SaidasMobileHeaderStatus } from "./saidas-mobile-header-status";
 import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
@@ -12,6 +13,10 @@ type Props = {
   /** Superutilizador: lista para «operar como». */
   operarComoOptions?: string[];
   onOperarComoChange?: (motorista: string) => void;
+  /** Superutilizador (e-mail): botão de dados de exemplo. */
+  showDemoExamples?: boolean;
+  /** Dia de referência para os exemplos (dd/mm/aaaa). */
+  demoDataParaPtBr?: string;
   onLogout: () => void;
   onDetalheServico: () => void;
   onVistoria: () => void;
@@ -27,6 +32,8 @@ export function SaidasMobileHeader({
   authMotorista = null,
   operarComoOptions,
   onOperarComoChange,
+  showDemoExamples = false,
+  demoDataParaPtBr,
   onLogout,
   onDetalheServico,
   onVistoria,
@@ -36,6 +43,7 @@ export function SaidasMobileHeader({
   onCadastroMotorista,
 }: Props) {
   const [operarComoOpen, setOperarComoOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const showOperarComo =
     Boolean(operarComoOptions && operarComoOptions.length > 0 && onOperarComoChange);
   const ativo = motoristaLogado?.trim() || "";
@@ -69,6 +77,19 @@ export function SaidasMobileHeader({
                 title={ativo ? `Operar como: ${ativo}` : "Operar como"}
               >
                 <UsersRound className="h-[1.05rem] w-[1.05rem] text-[hsl(var(--primary))]" aria-hidden />
+              </button>
+            ) : null}
+            {showDemoExamples ? (
+              <button
+                type="button"
+                onClick={() => setDemoOpen(true)}
+                className="saidas-mobile-header-icon-btn"
+                aria-haspopup="dialog"
+                aria-expanded={demoOpen}
+                aria-label="Carregar dados de exemplo"
+                title="Dados de exemplo"
+              >
+                <FlaskConical className="h-[1.05rem] w-[1.05rem] text-[hsl(var(--primary))]" aria-hidden />
               </button>
             ) : null}
             <button
@@ -196,6 +217,15 @@ export function SaidasMobileHeader({
             </Button>
           </div>
         </div>
+      ) : null}
+
+      {showDemoExamples ? (
+        <MobileDemoExamplesModal
+          open={demoOpen}
+          onOpenChange={setDemoOpen}
+          motoristaLogado={motoristaLogado}
+          dataParaPtBr={demoDataParaPtBr}
+        />
       ) : null}
     </header>
   );

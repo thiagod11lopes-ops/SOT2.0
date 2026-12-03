@@ -13,13 +13,23 @@ const LEGACY_STORAGE_KEY = "sot_mobile_motorista_credentials_v1";
 const ACTIVE_MOTORISTA_KEY = "sot_mobile_logged_motorista_v1";
 /** Login real autenticado (e-mail/senha). Diferente do «operar como» do superutilizador. */
 const AUTH_MOTORISTA_KEY = "sot_mobile_auth_motorista_v1";
+/** E-mail Firebase da sessão autenticada (fonte de verdade do superutilizador). */
+const AUTH_EMAIL_KEY = "sot_mobile_auth_email_v1";
 
-/** True na app de saídas mobile (`#/saidas`). Superutilizador / última rubrica só aqui. */
+/** True na app de saídas mobile (`#/saidas` ou shell mobile.html / Capacitor). */
 export function isSaidasMobileRoute(): boolean {
-  return typeof window !== "undefined" && /^#\/saidas(\/|$)/.test(window.location.hash);
+  if (typeof window === "undefined") return false;
+  if (/^#\/saidas(\/|$)/.test(window.location.hash)) return true;
+  const path = window.location.pathname.toLowerCase();
+  return (
+    path.endsWith("/mobile.html") ||
+    path.endsWith("mobile.html") ||
+    path.endsWith("/saidas-mobile.html") ||
+    path.endsWith("saidas-mobile.html")
+  );
 }
 
-/** E-mail Firebase do superutilizador mobile (Thiago Lopes). */
+/** E-mail Firebase do superutilizador mobile (único critério). */
 export const MOBILE_SUPERUSER_EMAIL = "thiagod11lopes@gmail.com";
 
 export function isMobileSuperuserEmail(email: string | null | undefined): boolean {
@@ -27,29 +37,21 @@ export function isMobileSuperuserEmail(email: string | null | undefined): boolea
 }
 
 /**
- * Apenas o login do Thiago Lopes pode operar como outros motoristas
- * e reutilizar as últimas rubricas deles — e só na rota mobile.
- * Aceita variantes do nome (2°/2º/SG/só «Thiago Lopes»).
+ * @deprecated Preferir e-mail (`isMobileSuperuserEmail` / `isAuthMobileSuperuser`).
+ * Mantido só para mensagens/compat; já não desbloqueia o superutilizador.
  */
-export function isMobileSuperuserMotorista(name: string | null | undefined): boolean {
-  const key = normalizeNameKey(name ?? "");
-  if (!key) return false;
-  if (key === "2°sg thiago lopes") return true;
-  // Fallback: qualquer posto + «thiago lopes» (ex.: «1sg ef thiago lopes»).
-  return /\bthiago lopes$/.test(key);
+export function isMobileSuperuserMotorista(_name: string | null | undefined): boolean {
+  return false;
 }
 
-/** True se o nome ou o e-mail ligado à conta autenticada for o superutilizador. */
+/** Superutilizador = e-mail da sessão (ou o passado explicitamente) é o autorizado. */
 export function isMobileSuperuserIdentity(args: {
   motorista?: string | null;
   email?: string | null;
 }): boolean {
-  if (isMobileSuperuserMotorista(args.motorista)) return true;
   if (isMobileSuperuserEmail(args.email)) return true;
-  const nome = (args.motorista ?? "").trim();
-  if (!nome) return false;
-  const linked = findMobileMotoristaCredentialByName(nome);
-  return isMobileSuperuserEmail(linked?.email);
+  if (args.email != null && String(args.email).trim() !== "") return false;
+  return isMobileSuperuserEmail(loadAuthMobileEmail());
 }
 
 function normalizeNameKey(value: string): string {
@@ -169,6 +171,38 @@ export function setAuthMobileMotorista(motorista: string | null): void {
   }
 }
 
+/** E-mail com que o motorista autenticou nesta sessão. */
+export function loadAuthMobileEmail(): string | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = normalizeAccessEmail(String(localStorage.getItem(AUTH_EMAIL_KEY) ?? ""));
+    if (raw && isPlausibleEmail(raw)) return raw;
+    // Migração: sessões antigas só tinham nome — tenta o e-mail ligado ao motorista auth.
+    const auth = String(localStorage.getItem(AUTH_MOTORISTA_KEY) ?? "").trim();
+    if (!auth) return null;
+    const linked = findMobileMotoristaCredentialByName(auth);
+    if (!linked?.email) return null;
+    localStorage.setItem(AUTH_EMAIL_KEY, linked.email);
+    return linked.email;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthMobileEmail(email: string | null): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    const norm = normalizeAccessEmail(email ?? "");
+    if (!norm || !isPlausibleEmail(norm)) {
+      localStorage.removeItem(AUTH_EMAIL_KEY);
+      return;
+    }
+    localStorage.setItem(AUTH_EMAIL_KEY, norm);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function setActiveMobileMotorista(motorista: string | null): void {
   if (typeof localStorage === "undefined") return;
   try {
@@ -185,12 +219,12 @@ export function setActiveMobileMotorista(motorista: string | null): void {
 }
 
 /**
- * True se a conta autenticada é o superutilizador Thiago Lopes
- * e estamos na app mobile (`#/saidas`). No desktop nunca activa.
+ * True se a sessão mobile autenticou com thiagod11lopes@gmail.com.
+ * No desktop / fora do shell mobile nunca activa.
  */
 export function isAuthMobileSuperuser(): boolean {
   if (!isSaidasMobileRoute()) return false;
-  return isMobileSuperuserIdentity({ motorista: loadAuthMobileMotorista() });
+  return isMobileSuperuserEmail(loadAuthMobileEmail());
 }
 
 /**
@@ -198,9 +232,7 @@ export function isAuthMobileSuperuser(): boolean {
  * Utilizadores normais ficam sempre iguais à própria conta.
  */
 export function setOperarComoMotorista(motoristaAlvo: string): boolean {
-  if (!isSaidasMobileRoute()) return false;
-  const auth = loadAuthMobileMotorista();
-  if (!isMobileSuperuserIdentity({ motorista: auth })) return false;
+  if (!isAuthMobileSuperuser()) return false;
   const alvo = motoristaAlvo.trim();
   if (!alvo) return false;
   setActiveMobileMotorista(alvo);
@@ -209,6 +241,7 @@ export function setOperarComoMotorista(motoristaAlvo: string): boolean {
 
 export function clearMobileMotoristaSession(): void {
   setAuthMobileMotorista(null);
+  setAuthMobileEmail(null);
   setActiveMobileMotorista(null);
 }
 

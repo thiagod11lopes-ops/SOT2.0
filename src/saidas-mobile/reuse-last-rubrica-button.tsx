@@ -11,7 +11,7 @@ type Props = {
 };
 
 /**
- * Só na app mobile (`#/saidas`), para o login superutilizador (Thiago Lopes),
+ * Só na app mobile, com sessão thiagod11lopes@gmail.com,
  * quando existe última rubrica digital do motorista efectivo.
  */
 export function ReuseLastRubricaButton({ motorista, onLoad, className }: Props) {

@@ -8,11 +8,13 @@ import { useDepartures } from "../context/departures-context";
 import {
   clearMobileMotoristaSession,
   findMobileMotoristaCredentialByName,
-  isMobileSuperuserIdentity,
+  isMobileSuperuserEmail,
   loadActiveMobileMotorista,
+  loadAuthMobileEmail,
   loadAuthMobileMotorista,
   MOBILE_OPEN_MOTORISTA_LOGIN_EVENT,
   setActiveMobileMotorista,
+  setAuthMobileEmail,
   setAuthMobileMotorista,
   setOperarComoMotorista,
   upsertMobileMotoristaCredential,
@@ -171,8 +173,9 @@ export function SaidasLayout() {
   const [authMotoristaMobile, setAuthMotoristaMobile] = useState<string | null>(
     () => loadAuthMobileMotorista(),
   );
+  const [authEmailMobile, setAuthEmailMobile] = useState<string | null>(() => loadAuthMobileEmail());
   const loginObrigatorio = !motoristaLogadoMobile?.trim();
-  const superuserAuth = isMobileSuperuserIdentity({ motorista: authMotoristaMobile });
+  const superuserAuth = isMobileSuperuserEmail(authEmailMobile);
 
   useEffect(() => {
     const onOpenLogin = (event: Event) => {
@@ -295,9 +298,12 @@ export function SaidasLayout() {
   }
 
   function concluirLoginMotorista(motorista: string, email: string, fromIniciarSaida: boolean) {
-    upsertMobileMotoristaCredential({ motorista, email });
+    const emailNorm = normalizeAccessEmail(email);
+    upsertMobileMotoristaCredential({ motorista, email: emailNorm });
     setAuthMobileMotorista(motorista);
+    setAuthMobileEmail(emailNorm);
     setAuthMotoristaMobile(motorista);
+    setAuthEmailMobile(emailNorm);
     setActiveMobileMotorista(motorista);
     setMotoristaLogadoMobile(motorista);
     void ativarAvisoNoCelular(motorista, true);
@@ -323,7 +329,7 @@ export function SaidasLayout() {
       }
     }
     if (!fromIniciarSaida) {
-      if (isMobileSuperuserIdentity({ motorista, email })) {
+      if (isMobileSuperuserEmail(emailNorm)) {
         window.alert(
           `Login efetuado como ${motorista}. Pode selecionar outro motorista no ícone de utilizadores (ao lado da escala do pão) e usar a última rubrica dele nos processos.`,
         );
@@ -448,12 +454,13 @@ export function SaidasLayout() {
     }
     clearMobileMotoristaSession();
     setAuthMotoristaMobile(null);
+    setAuthEmailMobile(null);
     setMotoristaLogadoMobile(null);
   }
 
   function handleOperarComoChange(nome: string) {
     if (!setOperarComoMotorista(nome)) {
-      window.alert("Apenas o login do Thiago Lopes pode operar como outros motoristas.");
+      window.alert("Apenas o login com thiagod11lopes@gmail.com pode operar como outros motoristas.");
       return;
     }
     setMotoristaLogadoMobile(nome.trim());
@@ -892,6 +899,8 @@ export function SaidasLayout() {
           authMotorista={authMotoristaMobile}
           operarComoOptions={superuserAuth ? motoristasCatalogoOrdenados : undefined}
           onOperarComoChange={superuserAuth ? handleOperarComoChange : undefined}
+          showDemoExamples={superuserAuth}
+          demoDataParaPtBr={filterDatePtBr}
           onLogout={handleLogoutMotoristaMobile}
           onDetalheServico={() => setDetalheServicoOpen(true)}
           onVistoria={openVistoriaWithFirebaseProgress}
