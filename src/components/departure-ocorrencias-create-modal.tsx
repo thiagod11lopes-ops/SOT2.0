@@ -36,7 +36,7 @@ type Props = {
   alignTop?: boolean;
   /** Nome do motorista logado (mobile); usado em ocorrências sem placa. */
   motoristaLogado?: string | null;
-  /** Modo exemplo: pré-preenche e não grava ao confirmar. */
+  /** Modo exemplo: escolhe tipo, pré-preenche o formulário e não grava ao confirmar. */
   demoMode?: boolean;
 };
 
@@ -72,25 +72,12 @@ export function DepartureOcorrenciasCreateModal({
     setRubricaPadKey((k) => k + 1);
     setSaving(false);
     ensureVistoriaCloudStateSyncStarted();
-    if (demoMode) {
-      const motoristaNome = (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim();
-      const placaDemo =
-        ambulancias.map((p) => p.trim()).find(Boolean) ||
-        viaturasAdministrativas.map((p) => p.trim()).find(Boolean) ||
-        "";
-      setTipo("Ambulância");
-      setPlaca(placaDemo || NAO_VINCULAR_PLACA_VALUE);
-      setSinistroKey("lanternagemGeral");
-      setTexto(buildDemoOcorrenciaTexto(motoristaNome));
-      setStep("form");
-      return;
-    }
     setStep("tipo");
     setTipo(null);
     setPlaca(NAO_VINCULAR_PLACA_VALUE);
     setSinistroKey("");
     setTexto("");
-  }, [open, defaultDatePtBr, demoMode, motoristaLogado, ambulancias, viaturasAdministrativas]);
+  }, [open, defaultDatePtBr]);
 
   const placaOptions = useMemo(() => {
     const base = tipo === "Ambulância" ? ambulancias : viaturasAdministrativas;
@@ -107,8 +94,20 @@ export function DepartureOcorrenciasCreateModal({
 
   function escolherTipo(next: DepartureType) {
     setTipo(next);
+    if (demoMode) {
+      const motoristaNome = (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim();
+      const placas =
+        next === "Ambulância" ? ambulancias : viaturasAdministrativas;
+      const placaDemo = placas.map((p) => p.trim()).find(Boolean) || "";
+      setPlaca(placaDemo || NAO_VINCULAR_PLACA_VALUE);
+      setSinistroKey(placaDemo ? "lanternagemGeral" : "");
+      setTexto(buildDemoOcorrenciaTexto(motoristaNome));
+      setStep("form");
+      return;
+    }
     setPlaca(NAO_VINCULAR_PLACA_VALUE);
     setSinistroKey("");
+    setTexto("");
     setStep("form");
   }
 
