@@ -14,9 +14,14 @@ const ACTIVE_MOTORISTA_KEY = "sot_mobile_logged_motorista_v1";
 /** Login real autenticado (e-mail/senha). Diferente do «operar como» do superutilizador. */
 const AUTH_MOTORISTA_KEY = "sot_mobile_auth_motorista_v1";
 
+/** True na app de saídas mobile (`#/saidas`). Superutilizador / última rubrica só aqui. */
+export function isSaidasMobileRoute(): boolean {
+  return typeof window !== "undefined" && /^#\/saidas(\/|$)/.test(window.location.hash);
+}
+
 /**
  * Apenas o login do Thiago Lopes pode operar como outros motoristas
- * e reutilizar as últimas rubricas deles.
+ * e reutilizar as últimas rubricas deles — e só na rota mobile.
  */
 export function isMobileSuperuserMotorista(name: string | null | undefined): boolean {
   const key = normalizeNameKey(name ?? "");
@@ -155,8 +160,12 @@ export function setActiveMobileMotorista(motorista: string | null): void {
   }
 }
 
-/** True se a conta autenticada é o superutilizador Thiago Lopes. */
+/**
+ * True se a conta autenticada é o superutilizador Thiago Lopes
+ * e estamos na app mobile (`#/saidas`). No desktop nunca activa.
+ */
 export function isAuthMobileSuperuser(): boolean {
+  if (!isSaidasMobileRoute()) return false;
   return isMobileSuperuserMotorista(loadAuthMobileMotorista());
 }
 
@@ -165,6 +174,7 @@ export function isAuthMobileSuperuser(): boolean {
  * Utilizadores normais ficam sempre iguais à própria conta.
  */
 export function setOperarComoMotorista(motoristaAlvo: string): boolean {
+  if (!isSaidasMobileRoute()) return false;
   const auth = loadAuthMobileMotorista();
   if (!isMobileSuperuserMotorista(auth)) return false;
   const alvo = motoristaAlvo.trim();

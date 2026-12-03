@@ -8,7 +8,7 @@ type Props = {
   description?: string;
   padKey?: string | number;
   initialRubrica?: string | null;
-  /** Motorista efectivo — permite «Usar última rubrica» ao superutilizador. */
+  /** Motorista efectivo — «Usar última rubrica» só no mobile (#/saidas) ao superutilizador. */
   motoristaLabel?: string | null;
   onCancel: () => void;
   onConfirm: (rubricaDataUrl: string) => void;

@@ -11,8 +11,8 @@ type Props = {
 };
 
 /**
- * Só aparece para o login superutilizador (Thiago Lopes), quando existe
- * última rubrica digital do motorista efectivo.
+ * Só na app mobile (`#/saidas`), para o login superutilizador (Thiago Lopes),
+ * quando existe última rubrica digital do motorista efectivo.
  */
 export function ReuseLastRubricaButton({ motorista, onLoad, className }: Props) {
   const { departures } = useDepartures();
