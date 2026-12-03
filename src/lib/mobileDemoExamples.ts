@@ -3,6 +3,7 @@ import { PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO } from "./passagemServico";
 import {
   ensureVistoriaCloudStateSyncStarted,
   isVistoriaCloudStateHydrated,
+  updateVistoriaCloudState,
 } from "./vistoriaCloudState";
 import {
   appendVistoriaInspection,
@@ -26,6 +27,73 @@ export const MOBILE_DEMO_EXAMPLE_OPTIONS: { value: MobileDemoExampleKind; label:
   { value: "ocorrencia_vtr", label: "Ocorrência com viatura" },
   { value: "vistoria", label: "Vistoria" },
 ];
+
+/** Marcador nos textos de exemplo (identifica limpeza). */
+export const MOBILE_DEMO_MARKER = "«SOT DEMO»";
+
+const DEMO_SESSION_KEY = "sot_mobile_demo_session_v1";
+export const MOBILE_DEMO_MODE_EVENT = "sot-mobile-demo-mode";
+
+export type MobileDemoSession = {
+  active: boolean;
+  kind: MobileDemoExampleKind | null;
+  unlinkedIds: string[];
+  vistoriaIds: string[];
+  recebimentoRemovals: { passagemId: string; motorista: string }[];
+};
+
+function emptySession(): MobileDemoSession {
+  return {
+    active: false,
+    kind: null,
+    unlinkedIds: [],
+    vistoriaIds: [],
+    recebimentoRemovals: [],
+  };
+}
+
+export function loadMobileDemoSession(): MobileDemoSession {
+  if (typeof localStorage === "undefined") return emptySession();
+  try {
+    const raw = localStorage.getItem(DEMO_SESSION_KEY);
+    if (!raw) return emptySession();
+    const parsed = JSON.parse(raw) as Partial<MobileDemoSession>;
+    return {
+      active: parsed.active === true,
+      kind: (parsed.kind as MobileDemoExampleKind | null) ?? null,
+      unlinkedIds: Array.isArray(parsed.unlinkedIds)
+        ? parsed.unlinkedIds.map(String).filter(Boolean)
+        : [],
+      vistoriaIds: Array.isArray(parsed.vistoriaIds)
+        ? parsed.vistoriaIds.map(String).filter(Boolean)
+        : [],
+      recebimentoRemovals: Array.isArray(parsed.recebimentoRemovals)
+        ? parsed.recebimentoRemovals
+            .map((r) => ({
+              passagemId: String((r as { passagemId?: string }).passagemId ?? "").trim(),
+              motorista: String((r as { motorista?: string }).motorista ?? "").trim(),
+            }))
+            .filter((r) => r.passagemId && r.motorista)
+        : [],
+    };
+  } catch {
+    return emptySession();
+  }
+}
+
+export function saveMobileDemoSession(session: MobileDemoSession): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
+    window.dispatchEvent(new CustomEvent(MOBILE_DEMO_MODE_EVENT, { detail: session }));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function isMobileDemoModeActive(): boolean {
+  return loadMobileDemoSession().active;
+}
 
 /** Rubrica PNG mínima gerada no browser (demo). */
 export function makeDemoRubricaDataUrl(seed = 1): string {
@@ -88,6 +156,8 @@ export type MobileDemoSeedDeps = {
     observacao?: string;
   }) => void;
   findPassagensDoDia: (dataDePtBr: string) => { id: string }[];
+  removeUnlinkedOccurrencesByIds: (ids: readonly string[]) => void;
+  removeRecebimentoRubricaDaPassagem: (args: { passagemId: string; motorista: string }) => void;
   pushAviso?: (args: {
     description: string;
     placa?: string;
@@ -102,6 +172,14 @@ function resolveDates(dataParaPtBr?: string): { de: string; para: string } {
   return { de, para };
 }
 
+type SeedResult = {
+  message: string;
+  unlinkedIds: string[];
+  vistoriaIds: string[];
+  recebimentoRemovals: { passagemId: string; motorista: string }[];
+  createdPassagemIds: string[];
+};
+
 function createPassagemDemo(deps: MobileDemoSeedDeps): { id: string; de: string; para: string } {
   const motorista = deps.motorista.trim() || "2°SG Thiago Lopes";
   const { de, para } = resolveDates(deps.dataParaPtBr);
@@ -109,7 +187,7 @@ function createPassagemDemo(deps: MobileDemoSeedDeps): { id: string; de: string;
   const texto =
     `[Passagem de serviço — Sem ocorrência — ${de} → ${para}]\n` +
     `${PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO}\n\n` +
-    `(Exemplo demo — dados fictícios para demonstração.)`;
+    `${MOBILE_DEMO_MARKER} Dados fictícios para demonstração.`;
   const id = deps.addUnlinkedOccurrence({
     dataSaida: de,
     tipo: "Ambulância",
@@ -121,20 +199,32 @@ function createPassagemDemo(deps: MobileDemoSeedDeps): { id: string; de: string;
   return { id, de, para };
 }
 
-async function seedPassagem(deps: MobileDemoSeedDeps): Promise<string> {
-  const { de, para } = createPassagemDemo(deps);
-  return `Passagem de serviço de exemplo criada (${de} → ${para}).`;
+async function seedPassagem(deps: MobileDemoSeedDeps): Promise<SeedResult> {
+  const { id, de, para } = createPassagemDemo(deps);
+  return {
+    message: `Passagem de serviço de exemplo criada (${de} → ${para}).`,
+    unlinkedIds: [id],
+    vistoriaIds: [],
+    recebimentoRemovals: [],
+    createdPassagemIds: [id],
+  };
 }
 
-async function seedRecebimento(deps: MobileDemoSeedDeps): Promise<string> {
+async function seedRecebimento(deps: MobileDemoSeedDeps): Promise<SeedResult> {
   const motoristaRecebe = "MN Prado";
   const { de, para } = resolveDates(deps.dataParaPtBr);
   const existentes = deps.findPassagensDoDia(de);
-  const passagemIds =
-    existentes.length > 0 ? existentes.map((p) => p.id) : [createPassagemDemo(deps).id];
+  const createdPassagemIds: string[] = [];
+  let passagemIds: string[];
+  if (existentes.length > 0) {
+    passagemIds = existentes.map((p) => p.id);
+  } else {
+    const created = createPassagemDemo(deps);
+    passagemIds = [created.id];
+    createdPassagemIds.push(created.id);
+  }
   const rubrica = makeDemoRubricaDataUrl(2);
-  const observacao =
-    "Exemplo: ao receber o serviço, o telemóvel estava com 80% de carga e as VTRs sem anormalidades aparentes.";
+  const observacao = `${MOBILE_DEMO_MARKER} Ao receber o serviço, o telemóvel estava com 80% de carga e as VTRs sem anormalidades aparentes.`;
   for (const passagemId of passagemIds) {
     deps.addRecebimentoRubricaAPassagem({
       passagemId,
@@ -148,10 +238,19 @@ async function seedRecebimento(deps: MobileDemoSeedDeps): Promise<string> {
     source: "passagem_observacao_recebimento",
     sourceId: passagemIds[0],
   });
-  return `Recebimento de exemplo confirmado por ${motoristaRecebe} (passagem ${de} → ${para}).`;
+  return {
+    message: `Recebimento de exemplo confirmado por ${motoristaRecebe} (passagem ${de} → ${para}).`,
+    unlinkedIds: [...createdPassagemIds],
+    vistoriaIds: [],
+    recebimentoRemovals: passagemIds.map((passagemId) => ({
+      passagemId,
+      motorista: motoristaRecebe,
+    })),
+    createdPassagemIds,
+  };
 }
 
-async function seedOcorrenciaVtr(deps: MobileDemoSeedDeps): Promise<string> {
+async function seedOcorrenciaVtr(deps: MobileDemoSeedDeps): Promise<SeedResult> {
   const motorista = deps.motorista.trim() || "2°SG Thiago Lopes";
   const placa = pickPlaca(deps.placas);
   const { para } = resolveDates(deps.dataParaPtBr);
@@ -164,8 +263,7 @@ async function seedOcorrenciaVtr(deps: MobileDemoSeedDeps): Promise<string> {
   }
 
   const checklistKey: ChecklistKey = "lanternagemGeral";
-  const observacao =
-    "Exemplo: amolgadela ligeira no para-choques dianteiro esquerdo após manobra no estacionamento.";
+  const observacao = `${MOBILE_DEMO_MARKER} Amolgadela ligeira no para-choques dianteiro esquerdo após manobra no estacionamento.`;
   const rubrica = makeDemoRubricaDataUrl(3);
   const vistoriaInspectionId = await appendVistoriaInspectionFromOcorrenciaVtr({
     motorista,
@@ -192,10 +290,16 @@ async function seedOcorrenciaVtr(deps: MobileDemoSeedDeps): Promise<string> {
     source: "ocorrencia_vtr",
     sourceId,
   });
-  return `Ocorrência com VTR de exemplo criada (${placa}).`;
+  return {
+    message: `Ocorrência com VTR de exemplo criada (${placa}).`,
+    unlinkedIds: sourceId ? [sourceId] : [],
+    vistoriaIds: [vistoriaInspectionId],
+    recebimentoRemovals: [],
+    createdPassagemIds: [],
+  };
 }
 
-async function seedVistoria(deps: MobileDemoSeedDeps): Promise<string> {
+async function seedVistoria(deps: MobileDemoSeedDeps): Promise<SeedResult> {
   const motorista = deps.motorista.trim() || "2°SG Thiago Lopes";
   const placa = pickPlaca(deps.placas);
   const { para } = resolveDates(deps.dataParaPtBr);
@@ -210,8 +314,7 @@ async function seedVistoria(deps: MobileDemoSeedDeps): Promise<string> {
   const checklist = checklistComOkPorDefeito(emptyChecklist());
   checklist.eletricaLuzes = "Alterações";
   const checklistNotes = emptyChecklistNotes();
-  checklistNotes.eletricaLuzes =
-    "Exemplo: farol baixo direito intermitente — verificar ligação e lâmpada.";
+  checklistNotes.eletricaLuzes = `${MOBILE_DEMO_MARKER} Farol baixo direito intermitente — verificar ligação e lâmpada.`;
   const rubrica = makeDemoRubricaDataUrl(4);
   const id = newVistoriaInspectionId();
 
@@ -228,24 +331,81 @@ async function seedVistoria(deps: MobileDemoSeedDeps): Promise<string> {
     origemMobile: true,
   });
 
-  return `Vistoria de exemplo criada para ${placa} (${para}).`;
+  return {
+    message: `Vistoria de exemplo criada para ${placa} (${para}).`,
+    unlinkedIds: [],
+    vistoriaIds: [id],
+    recebimentoRemovals: [],
+    createdPassagemIds: [],
+  };
 }
 
-/** Gera um conjunto de dados de exemplo no mobile (apenas superutilizador). */
+/** Gera um conjunto de dados de exemplo e activa o modo exemplo. */
 export async function runMobileDemoExample(
   kind: MobileDemoExampleKind,
   deps: MobileDemoSeedDeps,
 ): Promise<string> {
+  // Se já houver sessão activa, limpa antes de carregar outro tipo.
+  if (loadMobileDemoSession().active) {
+    await clearMobileDemoExample(deps);
+  }
+
+  let result: SeedResult;
   switch (kind) {
     case "passagem":
-      return seedPassagem(deps);
+      result = await seedPassagem(deps);
+      break;
     case "recebimento":
-      return seedRecebimento(deps);
+      result = await seedRecebimento(deps);
+      break;
     case "ocorrencia_vtr":
-      return seedOcorrenciaVtr(deps);
+      result = await seedOcorrenciaVtr(deps);
+      break;
     case "vistoria":
-      return seedVistoria(deps);
+      result = await seedVistoria(deps);
+      break;
     default:
       throw new Error("Tipo de exemplo desconhecido.");
   }
+
+  saveMobileDemoSession({
+    active: true,
+    kind,
+    unlinkedIds: result.unlinkedIds,
+    vistoriaIds: result.vistoriaIds,
+    recebimentoRemovals: result.recebimentoRemovals.filter(
+      (r) => !result.createdPassagemIds.includes(r.passagemId),
+    ),
+  });
+
+  return result.message;
+}
+
+/** Desactiva o modo exemplo e remove os dados de demonstração criados. */
+export async function clearMobileDemoExample(deps: Pick<
+  MobileDemoSeedDeps,
+  "removeUnlinkedOccurrencesByIds" | "removeRecebimentoRubricaDaPassagem"
+>): Promise<void> {
+  const session = loadMobileDemoSession();
+  if (session.unlinkedIds.length > 0) {
+    deps.removeUnlinkedOccurrencesByIds(session.unlinkedIds);
+  }
+  for (const r of session.recebimentoRemovals) {
+    deps.removeRecebimentoRubricaDaPassagem(r);
+  }
+  if (session.vistoriaIds.length > 0) {
+    const idSet = new Set(session.vistoriaIds);
+    try {
+      ensureVistoriaCloudStateSyncStarted();
+      if (isVistoriaCloudStateHydrated()) {
+        await updateVistoriaCloudState((prev) => ({
+          ...prev,
+          inspections: prev.inspections.filter((i) => !idSet.has(i.id)),
+        }));
+      }
+    } catch (e) {
+      console.warn("[SOT] Limpeza de vistorias demo:", e);
+    }
+  }
+  saveMobileDemoSession(emptySession());
 }

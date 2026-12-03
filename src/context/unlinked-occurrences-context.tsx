@@ -58,6 +58,10 @@ type UnlinkedOccurrencesContextValue = {
     rubrica: string;
     observacao?: string;
   }) => void;
+  /** Remove ocorrências/passagens pelos ids (ex.: limpar dados de exemplo). */
+  removeUnlinkedOccurrencesByIds: (ids: readonly string[]) => void;
+  /** Remove a rubrica de recebimento de um motorista numa passagem. */
+  removeRecebimentoRubricaDaPassagem: (args: { passagemId: string; motorista: string }) => void;
   entriesForPdf: (dataSaida: string, tipo: DepartureType) => PdfOccurrenceEntry[];
 };
 
@@ -293,6 +297,52 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
     [bumpLocalMutation, useCloud],
   );
 
+  const removeUnlinkedOccurrencesByIds = useCallback(
+    (ids: readonly string[]) => {
+      const idSet = new Set(ids.map((x) => x.trim()).filter(Boolean));
+      if (idSet.size === 0) return;
+      bumpLocalMutation();
+      setDoc((prev) => {
+        const nextDoc = { items: prev.items.filter((i) => !idSet.has(i.id)) };
+        if (useCloud) {
+          void setSotStateDocWithRetry(SOT_STATE_DOC.ocorrenciasDesvinculadas, nextDoc).catch((e) => {
+            console.error("[SOT] Erro ao remover ocorrências de exemplo na nuvem:", e);
+          });
+        }
+        return nextDoc;
+      });
+    },
+    [bumpLocalMutation, useCloud],
+  );
+
+  const removeRecebimentoRubricaDaPassagem = useCallback(
+    (args: { passagemId: string; motorista: string }) => {
+      const passagemId = args.passagemId.trim();
+      const motoristaKey = args.motorista.trim().toLowerCase();
+      if (!passagemId || !motoristaKey) return;
+      bumpLocalMutation();
+      setDoc((prev) => {
+        const nextItems = prev.items.map((item) => {
+          if (item.id !== passagemId) return item;
+          return {
+            ...item,
+            rubricasRecebimento: (item.rubricasRecebimento ?? []).filter(
+              (r) => r.motorista.trim().toLowerCase() !== motoristaKey,
+            ),
+          };
+        });
+        const nextDoc = { items: nextItems };
+        if (useCloud) {
+          void setSotStateDocWithRetry(SOT_STATE_DOC.ocorrenciasDesvinculadas, nextDoc).catch((e) => {
+            console.error("[SOT] Erro ao remover rubrica de recebimento demo na nuvem:", e);
+          });
+        }
+        return nextDoc;
+      });
+    },
+    [bumpLocalMutation, useCloud],
+  );
+
   const entriesForPdf = useCallback(
     (dataSaida: string, tipo: DepartureType): PdfOccurrenceEntry[] => {
       const d = normalizeLegacyDateToPtBr(dataSaida.trim());
@@ -319,6 +369,8 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       addUnlinkedOccurrence,
       replaceUnlinkedOccurrences,
       addRecebimentoRubricaAPassagem,
+      removeUnlinkedOccurrencesByIds,
+      removeRecebimentoRubricaDaPassagem,
       entriesForPdf,
     }),
     [
@@ -327,6 +379,8 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       addUnlinkedOccurrence,
       replaceUnlinkedOccurrences,
       addRecebimentoRubricaAPassagem,
+      removeUnlinkedOccurrencesByIds,
+      removeRecebimentoRubricaDaPassagem,
       entriesForPdf,
     ],
   );

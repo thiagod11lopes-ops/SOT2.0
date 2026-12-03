@@ -1,7 +1,14 @@
 import { FlaskConical, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../components/ui/button";
 import { CloudSyncIndicator } from "../components/cloud-sync-indicator";
+import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
+import {
+  clearMobileDemoExample,
+  isMobileDemoModeActive,
+  MOBILE_DEMO_MODE_EVENT,
+} from "../lib/mobileDemoExamples";
+import { cn } from "../lib/utils";
 import { MobileDemoExamplesModal } from "./mobile-demo-examples-modal";
 import { SaidasHeaderEscalaPao } from "./saidas-header-escala-pao";
 import { SaidasMobileHeaderStatus } from "./saidas-mobile-header-status";
@@ -42,15 +49,50 @@ export function SaidasMobileHeader({
   onVistoriaAdministrativa,
   onCadastroMotorista,
 }: Props) {
+  const {
+    removeUnlinkedOccurrencesByIds,
+    removeRecebimentoRubricaDaPassagem,
+  } = useUnlinkedOccurrences();
   const [operarComoOpen, setOperarComoOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [demoActive, setDemoActive] = useState(() => isMobileDemoModeActive());
+  const [demoBusy, setDemoBusy] = useState(false);
   const showOperarComo =
     Boolean(operarComoOptions && operarComoOptions.length > 0 && onOperarComoChange);
   const ativo = motoristaLogado?.trim() || "";
 
+  useEffect(() => {
+    const sync = () => setDemoActive(isMobileDemoModeActive());
+    window.addEventListener(MOBILE_DEMO_MODE_EVENT, sync);
+    return () => window.removeEventListener(MOBILE_DEMO_MODE_EVENT, sync);
+  }, []);
+
   function escolherMotorista(nome: string) {
     onOperarComoChange?.(nome);
     setOperarComoOpen(false);
+  }
+
+  async function handleDemoIconClick() {
+    if (demoBusy) return;
+    if (demoActive) {
+      setDemoBusy(true);
+      try {
+        await clearMobileDemoExample({
+          removeUnlinkedOccurrencesByIds,
+          removeRecebimentoRubricaDaPassagem,
+        });
+        setDemoActive(false);
+      } catch (e) {
+        console.error("[SOT] Desactivar exemplo:", e);
+        window.alert(
+          e instanceof Error ? e.message : "Não foi possível desactivar o modo exemplo.",
+        );
+      } finally {
+        setDemoBusy(false);
+      }
+      return;
+    }
+    setDemoOpen(true);
   }
 
   return (
@@ -82,14 +124,29 @@ export function SaidasMobileHeader({
             {showDemoExamples ? (
               <button
                 type="button"
-                onClick={() => setDemoOpen(true)}
-                className="saidas-mobile-header-icon-btn"
-                aria-haspopup="dialog"
-                aria-expanded={demoOpen}
-                aria-label="Carregar dados de exemplo"
-                title="Dados de exemplo"
+                onClick={() => void handleDemoIconClick()}
+                className={cn(
+                  "saidas-mobile-header-icon-btn",
+                  demoActive && "saidas-mobile-header-icon-btn--demo-active",
+                )}
+                aria-haspopup={demoActive ? undefined : "dialog"}
+                aria-expanded={demoActive ? undefined : demoOpen}
+                aria-pressed={demoActive}
+                aria-label={
+                  demoActive
+                    ? "Desactivar modo exemplo"
+                    : "Carregar dados de exemplo"
+                }
+                title={demoActive ? "Modo exemplo activo — toque para desactivar" : "Dados de exemplo"}
+                disabled={demoBusy}
               >
-                <FlaskConical className="h-[1.05rem] w-[1.05rem] text-[hsl(var(--primary))]" aria-hidden />
+                <FlaskConical
+                  className={cn(
+                    "h-[1.05rem] w-[1.05rem]",
+                    demoActive ? "text-white" : "text-[hsl(var(--primary))]",
+                  )}
+                  aria-hidden
+                />
               </button>
             ) : null}
             <button
@@ -225,6 +282,7 @@ export function SaidasMobileHeader({
           onOpenChange={setDemoOpen}
           motoristaLogado={motoristaLogado}
           dataParaPtBr={demoDataParaPtBr}
+          onActivated={() => setDemoActive(true)}
         />
       ) : null}
     </header>

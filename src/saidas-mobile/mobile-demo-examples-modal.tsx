@@ -18,6 +18,8 @@ type Props = {
   motoristaLogado?: string | null;
   /** Dia de referência (dd/mm/aaaa), normalmente o filtro mobile. */
   dataParaPtBr?: string;
+  /** Chamado após carregar com sucesso (modo exemplo activo). */
+  onActivated?: () => void;
 };
 
 /** Modal (superutilizador): carrega dados de exemplo para demonstração. */
@@ -26,9 +28,16 @@ export function MobileDemoExamplesModal({
   onOpenChange,
   motoristaLogado = null,
   dataParaPtBr,
+  onActivated,
 }: Props) {
   const { items: catalog } = useCatalogItems();
-  const { items, addUnlinkedOccurrence, addRecebimentoRubricaAPassagem } = useUnlinkedOccurrences();
+  const {
+    items,
+    addUnlinkedOccurrence,
+    addRecebimentoRubricaAPassagem,
+    removeUnlinkedOccurrencesByIds,
+    removeRecebimentoRubricaDaPassagem,
+  } = useUnlinkedOccurrences();
   const [kind, setKind] = useState<MobileDemoExampleKind>("passagem");
   const [busy, setBusy] = useState(false);
 
@@ -54,7 +63,10 @@ export function MobileDemoExamplesModal({
         addUnlinkedOccurrence,
         addRecebimentoRubricaAPassagem,
         findPassagensDoDia: (dataDePtBr) => listPassagensServicoDoDia(items, dataDePtBr),
+        removeUnlinkedOccurrencesByIds,
+        removeRecebimentoRubricaDaPassagem,
       });
+      onActivated?.();
       window.alert(msg);
       onOpenChange(false);
     } catch (e) {

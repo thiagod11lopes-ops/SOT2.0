@@ -1360,6 +1360,12 @@ html.siad-mobile-shell #root {
   box-shadow: 0 0 0 1px hsl(187 80% 50% / 0.18);
 }
 
+.saidas-mobile-header-icon-btn--demo-active {
+  background: hsl(28 95% 48%);
+  color: #fff;
+  box-shadow: 0 0 0 2px hsl(28 95% 48% / 0.35);
+}
+
 .saidas-mobile-header-chip {
   position: relative;
   display: flex;
