@@ -82,7 +82,7 @@ export function PassagemServicoModal({
   const dataDeId = useId();
   const dataParaId = useId();
   const { bundle } = useDetalheServico();
-  const { items, addUnlinkedOccurrence, replaceUnlinkedOccurrences, addRecebimentoRubricaAPassagem } =
+  const { items, addUnlinkedOccurrence, replaceUnlinkedOccurrences, addRecebimentoRubricaAPassagens } =
     useUnlinkedOccurrences();
   const { textoPadrao: passagemTextoPadrao } = usePassagemTextoPadrao();
   const { pushAviso } = useNovaOcorrenciaAvisos();
@@ -103,6 +103,8 @@ export function PassagemServicoModal({
   );
   const [observacaoRecebimento, setObservacaoRecebimento] = useState("");
   const rubricaPadRef = useRef<RubricaSignaturePadHandle>(null);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   const motoristaNome = useMemo(
     () => (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim(),
@@ -163,7 +165,8 @@ export function PassagemServicoModal({
       return;
     }
     // Entrar: recebimento só se a passagem do dia De estiver completa.
-    if (!isPassagemServicoDiaCompleta(bundle, items, de)) {
+    // Usa itemsRef para não reiniciar o modal quando a nuvem atualiza `items`.
+    if (!isPassagemServicoDiaCompleta(bundle, itemsRef.current, de)) {
       const isoDe = ptBrToIsoDate(de);
       const plantao = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
       window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
@@ -171,7 +174,7 @@ export function PassagemServicoModal({
       return;
     }
     setFluxo("recebimento");
-  }, [open, bundle, motoristaNome, items, onOpenChange, passagemTextoPadrao, demoKind, defaultDatePtBr]);
+  }, [open, bundle, motoristaNome, onOpenChange, passagemTextoPadrao, demoKind, defaultDatePtBr]);
 
   const passagensDoDiaDe = useMemo(
     () => (isCompleteDatePtBr(dataDe) ? listPassagensServicoDoDia(items, dataDe) : []),
@@ -285,15 +288,13 @@ export function PassagemServicoModal({
     if (fluxo === "recebimento") {
       if (passagensRecebimento.length === 0) return;
       const obs = observacaoRecebimento.trim();
-      // Uma rubrica por cada passagem do plantão (ex.: Prado + Daniel Gomes).
-      for (const p of passagensRecebimento) {
-        addRecebimentoRubricaAPassagem({
-          passagemId: p.id,
-          motorista: motoristaNome,
-          rubrica: dataUrl,
-          observacao: obs || undefined,
-        });
-      }
+      // Uma rubrica por cada passagem do plantão — gravação única na nuvem.
+      addRecebimentoRubricaAPassagens({
+        passagemIds: passagensRecebimento.map((p) => p.id),
+        motorista: motoristaNome,
+        rubrica: dataUrl,
+        observacao: obs || undefined,
+      });
       if (obs) {
         pushAviso({
           description: obs,

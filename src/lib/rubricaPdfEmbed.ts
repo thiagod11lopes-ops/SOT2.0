@@ -83,7 +83,14 @@ export async function prepareRubricaDataUrlMapForPdf(urls: Iterable<string>): Pr
   return new Map(entries);
 }
 
-/** Embed PNG sem recompressão agressiva — melhor definição na coluna Rubrica. */
+function pdfImageFormatFromDataUrl(dataUrl: string): "PNG" | "JPEG" | "WEBP" {
+  const head = dataUrl.slice(0, 32).toLowerCase();
+  if (head.startsWith("data:image/jpeg") || head.startsWith("data:image/jpg")) return "JPEG";
+  if (head.startsWith("data:image/webp")) return "WEBP";
+  return "PNG";
+}
+
+/** Embed da rubrica sem recompressão agressiva — melhor definição na coluna Rubrica. */
 export function addRubricaPngToPdf(
   doc: import("jspdf").jsPDF,
   dataUrl: string,
@@ -92,11 +99,12 @@ export function addRubricaPngToPdf(
   wMm: number,
   hMm: number,
 ): void {
+  const format = pdfImageFormatFromDataUrl(dataUrl);
   try {
-    doc.addImage(dataUrl, "PNG", x, y, wMm, hMm, undefined, "NONE");
+    doc.addImage(dataUrl, format, x, y, wMm, hMm, undefined, "NONE");
   } catch {
     try {
-      doc.addImage(dataUrl, "PNG", x, y, wMm, hMm);
+      doc.addImage(dataUrl, format, x, y, wMm, hMm);
     } catch {
       /* ignore */
     }

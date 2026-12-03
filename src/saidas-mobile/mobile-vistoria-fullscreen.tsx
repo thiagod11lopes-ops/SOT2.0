@@ -34,6 +34,7 @@ import { Button } from "../components/ui/button";
 import { cn } from "../lib/utils";
 import { saveVistoriaRubricaByInspectionId } from "../lib/firebase/vistoriaRubricaFirestore";
 import { buildVistoriaRubricaRef } from "../lib/rubricaDrawing";
+import { optimizeRubricaDataUrl } from "../lib/rubricaOptimize";
 import { useSaidasMobileFilterDate } from "./saidas-mobile-filter-date-context";
 import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
 import { RubricaSignaturePad, type RubricaSignaturePadHandle } from "./rubrica-signature-pad";
@@ -80,47 +81,6 @@ function isLikelyDocumentSizeError(error: unknown): boolean {
   );
 }
 
-async function optimizeRubricaDataUrl(dataUrl: string | undefined): Promise<string | undefined> {
-  const src = dataUrl?.trim();
-  if (!src || !src.startsWith("data:image/")) return src || undefined;
-  // Evita processamento quando já está num tamanho baixo para Firestore.
-  if (src.length <= 120_000) return src;
-  if (typeof document === "undefined") return src;
-
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error("Falha ao carregar rubrica para otimização."));
-    el.src = src;
-  });
-
-  const maxW = 900;
-  const maxH = 420;
-  const scale = Math.min(1, maxW / Math.max(1, img.width), maxH / Math.max(1, img.height));
-  const outW = Math.max(1, Math.round(img.width * scale));
-  const outH = Math.max(1, Math.round(img.height * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = outW;
-  canvas.height = outH;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return src;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, outW, outH);
-  ctx.drawImage(img, 0, 0, outW, outH);
-
-  const candidates = [
-    canvas.toDataURL("image/png"),
-    canvas.toDataURL("image/jpeg", 0.8),
-    canvas.toDataURL("image/jpeg", 0.65),
-    canvas.toDataURL("image/jpeg", 0.5),
-  ].filter(Boolean);
-
-  let smallest = src;
-  for (const c of candidates) {
-    if (c.length < smallest.length) smallest = c;
-  }
-  return smallest;
-}
 
 function newInspectionId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -663,7 +623,9 @@ export function MobileVistoriaFullscreen({
       if (!motoristaRef || !viaturaRef) return;
       let rubricaTrim = rubricaDataUrl?.trim() ? rubricaDataUrl : undefined;
       try {
-        rubricaTrim = await optimizeRubricaDataUrl(rubricaTrim);
+        if (rubricaTrim) {
+          rubricaTrim = (await optimizeRubricaDataUrl(rubricaTrim)) || undefined;
+        }
       } catch (optErr) {
         console.warn("[SOT] Falha ao otimizar rubrica antes do save:", optErr);
       }

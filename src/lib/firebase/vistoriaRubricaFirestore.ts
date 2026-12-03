@@ -2,6 +2,7 @@ import { doc, getDoc, getFirestore, setDoc } from "firebase/firestore";
 import { ensureFirebaseAuth } from "./auth";
 import { getFirebaseApp } from "./config";
 import { parseVistoriaRubricaRef } from "../rubricaDrawing";
+import { optimizeRubricaDataUrl } from "../rubricaOptimize";
 
 const COLLECTION = "sot_state";
 const DOC_PREFIX = "vistoria_rubrica_v1_";
@@ -28,8 +29,13 @@ export async function saveVistoriaRubricaByInspectionId(args: {
   dataUrl: string;
 }): Promise<void> {
   const inspectionId = args.inspectionId.trim();
-  const dataUrl = args.dataUrl.trim();
+  let dataUrl = args.dataUrl.trim();
   if (!inspectionId || !dataUrl) return;
+  try {
+    dataUrl = (await optimizeRubricaDataUrl(dataUrl)) || dataUrl;
+  } catch (err) {
+    console.warn("[SOT] Falha ao otimizar rubrica de vistoria antes do save:", err);
+  }
   await ensureFirebaseAuth();
   const field = args.kind === "administrativa" ? "administrativaDataUrl" : "comumDataUrl";
   await setDoc(refDoc(inspectionId), { [field]: dataUrl, updatedAt: Date.now() } satisfies Partial<RubricaDoc>, {

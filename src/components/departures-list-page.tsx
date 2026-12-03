@@ -22,6 +22,7 @@ import {
   sortDatasPtBr,
 } from "../lib/dateFormat";
 import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers";
+import { resolveRubricaMapToDataUrls } from "../lib/firebase/passagemRubricaFirestore";
 import { mapRubricasPassagemRecebimentoDoDia } from "../lib/passagemServico";
 import { parseHhMm } from "../lib/timeInput";
 import { isPlausibleEmail } from "../lib/departuresReportEmail";
@@ -216,45 +217,51 @@ export function DeparturesListPage({
     });
   }
 
-  function buildPdfParamsListForDatasAssinadas(): DeparturesListPdfParams[] {
+  async function buildPdfParamsListForDatasAssinadas(): Promise<DeparturesListPdfParams[]> {
     const nome = assinaturaConfirmadaNome;
     if (!nome) return [];
     let dates = sortDatasPtBr(datasAssinatura);
     if (dates.length === 0 && isCompleteDatePtBr(filterDepartureDate)) {
       dates = [filterDepartureDate];
     }
-    return dates.map((d) => {
-      // PDF do dia «De»: saem = «S» em De; entram = «S» em Para (dia seguinte).
-      // Tabelas Passam/Recebem só a partir de 01/12/2026.
-      const incluirPassagemMotoristas =
-        filterTipo === "Ambulância" && incluirTabelasPassagemMotoristasNoPdf(d);
-      const isoDe = ptBrToIsoDate(d);
-      const isoPara = isCompleteDatePtBr(d) ? ptBrToIsoDate(addDaysPtBr(d, 1)) : "";
-      const motoristasQueSaem =
-        incluirPassagemMotoristas && isoDe
-          ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoDe)
-          : undefined;
-      const motoristasQueEntram =
-        incluirPassagemMotoristas && isoPara
-          ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoPara)
-          : undefined;
-      const rubricasMaps = incluirPassagemMotoristas
-        ? mapRubricasPassagemRecebimentoDoDia(unlinkedOccurrenceItems, d)
-        : null;
-      return {
-        listTitle: title,
-        tipo: filterTipo,
-        filterDate: d,
-        rows: departuresRowsForDate(d),
-        signatures: { assinanteDivisao: nome },
-        unlinkedOccurrences: entriesForPdf(d, filterTipo),
-        motoristasQueSaem,
-        motoristasQueEntram,
-        motoristasServicoDoDia: motoristasQueSaem,
-        rubricasPassamPorMotorista: rubricasMaps?.passam,
-        rubricasRecebemPorMotorista: rubricasMaps?.recebem,
-      };
-    });
+    return Promise.all(
+      dates.map(async (d) => {
+        // PDF do dia «De»: saem = «S» em De; entram = «S» em Para (dia seguinte).
+        // Tabelas Passam/Recebem só a partir de 01/12/2026.
+        const incluirPassagemMotoristas =
+          filterTipo === "Ambulância" && incluirTabelasPassagemMotoristasNoPdf(d);
+        const isoDe = ptBrToIsoDate(d);
+        const isoPara = isCompleteDatePtBr(d) ? ptBrToIsoDate(addDaysPtBr(d, 1)) : "";
+        const motoristasQueSaem =
+          incluirPassagemMotoristas && isoDe
+            ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoDe)
+            : undefined;
+        const motoristasQueEntram =
+          incluirPassagemMotoristas && isoPara
+            ? listNomesMotoristasServicoNoDia(detalheServicoBundle, isoPara)
+            : undefined;
+        const rubricasMaps = incluirPassagemMotoristas
+          ? mapRubricasPassagemRecebimentoDoDia(unlinkedOccurrenceItems, d)
+          : null;
+        const [passam, recebem] = await Promise.all([
+          resolveRubricaMapToDataUrls(rubricasMaps?.passam),
+          resolveRubricaMapToDataUrls(rubricasMaps?.recebem),
+        ]);
+        return {
+          listTitle: title,
+          tipo: filterTipo,
+          filterDate: d,
+          rows: departuresRowsForDate(d),
+          signatures: { assinanteDivisao: nome },
+          unlinkedOccurrences: entriesForPdf(d, filterTipo),
+          motoristasQueSaem,
+          motoristasQueEntram,
+          motoristasServicoDoDia: motoristasQueSaem,
+          rubricasPassamPorMotorista: passam,
+          rubricasRecebemPorMotorista: recebem,
+        };
+      }),
+    );
   }
 
   function handleAssinarDiaAtualEscolhido() {
@@ -277,7 +284,7 @@ export function DeparturesListPage({
       window.alert("Confirme a assinatura (escolha o assinante e OK) antes de gerar o PDF.");
       return;
     }
-    const list = buildPdfParamsListForDatasAssinadas();
+    const list = await buildPdfParamsListForDatasAssinadas();
     if (list.length === 0) {
       window.alert("Não há dias assinados. Use Assinar e conclua o fluxo (dia atual ou períodos).");
       return;
@@ -303,7 +310,7 @@ export function DeparturesListPage({
       window.alert("Confirme a assinatura (escolha o assinante e OK) antes de enviar.");
       return;
     }
-    const list = buildPdfParamsListForDatasAssinadas();
+    const list = await buildPdfParamsListForDatasAssinadas();
     if (list.length === 0) {
       window.alert("Não há dias assinados. Use Assinar e conclua o fluxo (dia atual ou períodos).");
       return;

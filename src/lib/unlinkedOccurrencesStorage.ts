@@ -1,4 +1,14 @@
 import { idbGetJson, idbSetJson } from "./indexedDb";
+import {
+  isPassagemRubricaRef,
+  isRubricaImageDataUrl,
+} from "./rubricaDrawing";
+import {
+  passagemRubricaStorageIdForPassagem,
+  passagemRubricaStorageIdForRecebimento,
+  savePassagemRubricaByStorageId,
+} from "./firebase/passagemRubricaFirestore";
+import { normalizeDriverKey } from "./vistoriaInspectionShared";
 import type {
   PassagemRecebimentoRubrica,
   UnlinkedDepartureOccurrence,
@@ -75,4 +85,123 @@ export async function saveUnlinkedOccurrencesToIdb(doc: UnlinkedOccurrencesDoc):
 
 export function newUnlinkedOccurrenceId(): string {
   return `uo-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function mergeRecebimentoRubricas(
+  a: readonly PassagemRecebimentoRubrica[] | undefined,
+  b: readonly PassagemRecebimentoRubrica[] | undefined,
+): PassagemRecebimentoRubrica[] | undefined {
+  const byKey = new Map<string, PassagemRecebimentoRubrica>();
+  for (const list of [a ?? [], b ?? []]) {
+    for (const r of list) {
+      const key = normalizeDriverKey(r.motorista) || r.motorista.trim().toLowerCase();
+      if (!key) continue;
+      const prev = byKey.get(key);
+      if (!prev || (r.createdAt || 0) >= (prev.createdAt || 0)) {
+        byKey.set(key, r);
+      }
+    }
+  }
+  const out = [...byKey.values()];
+  return out.length > 0 ? out : undefined;
+}
+
+function mergeUnlinkedOccurrenceItem(
+  a: UnlinkedDepartureOccurrence,
+  b: UnlinkedDepartureOccurrence,
+): UnlinkedDepartureOccurrence {
+  const newer = (b.createdAt || 0) >= (a.createdAt || 0) ? b : a;
+  const older = newer === b ? a : b;
+  const rubricasRecebimento = mergeRecebimentoRubricas(a.rubricasRecebimento, b.rubricasRecebimento);
+  const rubrica =
+    (isRubricaImageDataUrl(newer.rubrica) || isPassagemRubricaRef(newer.rubrica)
+      ? newer.rubrica
+      : older.rubrica) || newer.rubrica || older.rubrica;
+  return {
+    ...older,
+    ...newer,
+    rubrica,
+    motorista: newer.motorista || older.motorista,
+    placa: newer.placa || older.placa,
+    checklistKey: newer.checklistKey || older.checklistKey,
+    vistoriaInspectionId: newer.vistoriaInspectionId || older.vistoriaInspectionId,
+    texto: (newer.texto || "").trim() || older.texto,
+    createdAt: Math.max(a.createdAt || 0, b.createdAt || 0),
+    ...(rubricasRecebimento ? { rubricasRecebimento } : {}),
+  };
+}
+
+/**
+ * Merge a 3 vias para o doc de ocorrências/passagens:
+ * - ids removidos localmente (estavam em base e sumiram em local) saem do resultado
+ * - ids novos no servidor ou no local entram
+ * - ids comuns unem campos e rubricas de recebimento por motorista
+ */
+export function mergeUnlinkedOccurrencesDocs(
+  base: unknown,
+  server: unknown,
+  local: unknown,
+): UnlinkedOccurrencesDoc {
+  const baseDoc = normalizeUnlinkedOccurrencesDoc(base);
+  const serverDoc = normalizeUnlinkedOccurrencesDoc(server);
+  const localDoc = normalizeUnlinkedOccurrencesDoc(local);
+
+  const baseIds = new Set(baseDoc.items.map((i) => i.id));
+  const localIds = new Set(localDoc.items.map((i) => i.id));
+  const removedLocally = new Set([...baseIds].filter((id) => !localIds.has(id)));
+
+  const byId = new Map<string, UnlinkedDepartureOccurrence>();
+  for (const item of serverDoc.items) {
+    if (removedLocally.has(item.id)) continue;
+    byId.set(item.id, item);
+  }
+  for (const item of localDoc.items) {
+    const prev = byId.get(item.id);
+    byId.set(item.id, prev ? mergeUnlinkedOccurrenceItem(prev, item) : item);
+  }
+
+  return normalizeUnlinkedOccurrencesDoc({
+    items: [...byId.values()].sort((a, b) => a.createdAt - b.createdAt),
+  });
+}
+
+/**
+ * Move PNGs embutidos para docs Firestore separados e deixa só referências no doc principal.
+ * Necessário: o doc `ocorrenciasDesvinculadas` já ultrapassava o limite de 1 MB.
+ */
+export async function externalizeInlineRubricasInUnlinkedDoc(
+  doc: UnlinkedOccurrencesDoc,
+): Promise<UnlinkedOccurrencesDoc> {
+  const items: UnlinkedDepartureOccurrence[] = [];
+  for (const item of doc.items) {
+    let rubrica = (item.rubrica ?? "").trim();
+    if (isRubricaImageDataUrl(rubrica)) {
+      const storageId = passagemRubricaStorageIdForPassagem(item.id);
+      rubrica = (await savePassagemRubricaByStorageId({ storageId, dataUrl: rubrica })) || rubrica;
+    }
+
+    let rubricasRecebimento = item.rubricasRecebimento;
+    if (rubricasRecebimento && rubricasRecebimento.length > 0) {
+      const nextRecv: PassagemRecebimentoRubrica[] = [];
+      for (const r of rubricasRecebimento) {
+        let rr = (r.rubrica ?? "").trim();
+        if (isRubricaImageDataUrl(rr)) {
+          const storageId = passagemRubricaStorageIdForRecebimento({
+            dataSaidaPtBr: item.dataSaida,
+            motorista: r.motorista,
+          });
+          rr = (await savePassagemRubricaByStorageId({ storageId, dataUrl: rr })) || rr;
+        }
+        nextRecv.push({ ...r, rubrica: rr });
+      }
+      rubricasRecebimento = nextRecv;
+    }
+
+    items.push({
+      ...item,
+      rubrica,
+      ...(rubricasRecebimento && rubricasRecebimento.length > 0 ? { rubricasRecebimento } : {}),
+    });
+  }
+  return { items };
 }

@@ -6,6 +6,7 @@ import {
   useCallback,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { compressRubricaCanvasToDataUrl } from "../lib/rubricaOptimize";
 import { cn } from "../lib/utils";
 
 export type RubricaSignaturePadHandle = {
@@ -301,7 +302,7 @@ export const RubricaSignaturePad = forwardRef<RubricaSignaturePadHandle, Props>(
 
           if (!nomeTrim) {
             if (!hasInkRef.current) return "";
-            return canvas.toDataURL("image/png");
+            return compressRubricaCanvasToDataUrl(canvas);
           }
 
           const { footPx, lines: nomeLines, fontPx } = computeNomeFooterMetrics(canvas.width, dpr, nomeTrim);
@@ -315,7 +316,7 @@ export const RubricaSignaturePad = forwardRef<RubricaSignaturePadHandle, Props>(
           ctx.fillRect(0, 0, out.width, out.height);
           ctx.drawImage(canvas, 0, 0);
           drawFooterBand(ctx, out.width, canvas.height, footPx, nomeLines, fontPx, dpr);
-          return out.toDataURL("image/png");
+          return compressRubricaCanvasToDataUrl(out);
         },
         clearPad: () => {
           hasInkRef.current = false;

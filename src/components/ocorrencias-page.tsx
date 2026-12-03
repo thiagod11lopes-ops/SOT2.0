@@ -16,13 +16,12 @@ import type { DepartureRecord } from "../types/departure";
 import {
   subscribeSotStateDoc,
   SOT_STATE_DOC,
-  readSotStateDocFromServer,
-  setSotStateDocWithRetry,
 } from "../lib/firebase/sotStateFirestore";
 import { cn } from "../lib/utils";
 import { normalizeLegacyDateToPtBr } from "../lib/dateFormat";
 import { parseHhMm, normalize24hTime } from "../lib/timeInput";
 import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
+import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { useSotDesktopAccess } from "../context/sot-desktop-access-context";
 import { departureEditLoginInitial } from "../lib/departureEditAccess";
 import {
@@ -124,6 +123,7 @@ function RubricaCell({ rubricas }: { rubricas?: string[] }) {
 
 export function OcorrenciasPage() {
   const { doc, dismissBySourceId, pendentes, aceitarOcorrencia } = useNovaOcorrenciaAvisos();
+  const { removeUnlinkedOccurrencesByIds } = useUnlinkedOccurrences();
   const { nomeGuerraAtual } = useSotDesktopAccess();
   const [departuresOccurrences, setDeparturesOccurrences] = useState<Occurrence[]>([]);
   const [unlinkedOccurrences, setUnlinkedOccurrences] = useState<Occurrence[]>([]);
@@ -255,17 +255,7 @@ export function OcorrenciasPage() {
     try {
       dismissBySourceId(occurrenceToDeleteId);
       if (isUnlinked) {
-        const docRef = await readSotStateDocFromServer(SOT_STATE_DOC.ocorrenciasDesvinculadas);
-        if (
-          docRef &&
-          typeof docRef === "object" &&
-          "items" in docRef &&
-          Array.isArray((docRef as { items: unknown[] }).items)
-        ) {
-          const currentItems = (docRef as { items: UnlinkedOccurrencePayload[] }).items;
-          const updatedItems = currentItems.filter((item) => item.id !== occurrenceToDeleteId);
-          await setSotStateDocWithRetry(SOT_STATE_DOC.ocorrenciasDesvinculadas, { items: updatedItems });
-        }
+        removeUnlinkedOccurrencesByIds([occurrenceToDeleteId]);
       } else {
         const departureRecord = await getDepartureRecord(occurrenceToDeleteId);
         if (departureRecord) {
