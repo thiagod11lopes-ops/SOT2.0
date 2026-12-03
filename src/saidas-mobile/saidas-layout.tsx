@@ -48,6 +48,7 @@ import {
   requestNotificationPermissionIfNeeded,
   showLocalAlarmNotification,
 } from "../lib/mobilePushNotifications";
+import type { MobileDemoExampleKind } from "../lib/mobileDemoExamples";
 import {
   disableMobilePushSubscriptionForMotorista,
   saveMobilePushSubscriptionForMotorista,
@@ -155,6 +156,7 @@ export function SaidasLayout() {
   const [ocorrenciasModalOpen, setOcorrenciasModalOpen] = useState(false);
   const [passagemServicoOpen, setPassagemServicoOpen] = useState(false);
   const [vistoriaMobileOpen, setVistoriaMobileOpen] = useState(false);
+  const [demoLaunchKind, setDemoLaunchKind] = useState<MobileDemoExampleKind | null>(null);
   const [vistoriaAdministrativaMotorista, setVistoriaAdministrativaMotorista] = useState<string | null>(null);
   const [vistoriaAdminModalOpen, setVistoriaAdminModalOpen] = useState(false);
   const [vistoriaAdminMotoristaId, setVistoriaAdminMotoristaId] = useState("");
@@ -869,9 +871,14 @@ export function SaidasLayout() {
         open={vistoriaMobileOpen}
         onOpenChange={(next) => {
           setVistoriaMobileOpen(next);
-          if (!next) setVistoriaAdministrativaMotorista(null);
+          if (!next) {
+            setVistoriaAdministrativaMotorista(null);
+            if (demoLaunchKind === "vistoria") setDemoLaunchKind(null);
+          }
         }}
         administrativeVistoriadorMotorista={vistoriaAdministrativaMotorista}
+        demoMode={demoLaunchKind === "vistoria"}
+        demoMotorista={motoristaLogadoMobile}
       />
       <SaidasMobileDetalheServicoModal
         open={detalheServicoOpen}
@@ -880,18 +887,35 @@ export function SaidasLayout() {
       />
       <DepartureOcorrenciasCreateModal
         open={ocorrenciasModalOpen}
-        onOpenChange={setOcorrenciasModalOpen}
+        onOpenChange={(next) => {
+          setOcorrenciasModalOpen(next);
+          if (!next && demoLaunchKind === "ocorrencia_vtr") setDemoLaunchKind(null);
+        }}
         defaultDatePtBr={filterDatePtBr}
         viaturasAdministrativas={catalogItems.viaturasAdministrativas}
         ambulancias={catalogItems.ambulancias}
         motoristaLogado={motoristaLogadoMobile}
         alignTop
+        demoMode={demoLaunchKind === "ocorrencia_vtr"}
       />
       <PassagemServicoModal
         open={passagemServicoOpen}
-        onOpenChange={setPassagemServicoOpen}
+        onOpenChange={(next) => {
+          setPassagemServicoOpen(next);
+          if (
+            !next &&
+            (demoLaunchKind === "passagem" || demoLaunchKind === "recebimento")
+          ) {
+            setDemoLaunchKind(null);
+          }
+        }}
         defaultDatePtBr={filterDatePtBr}
         motoristaLogado={motoristaLogadoMobile}
+        demoKind={
+          demoLaunchKind === "passagem" || demoLaunchKind === "recebimento"
+            ? demoLaunchKind
+            : null
+        }
       />
       {navigationActive ? null : (
         <SaidasMobileHeader
@@ -900,7 +924,17 @@ export function SaidasLayout() {
           operarComoOptions={superuserAuth ? motoristasCatalogoOrdenados : undefined}
           onOperarComoChange={superuserAuth ? handleOperarComoChange : undefined}
           showDemoExamples={superuserAuth}
-          demoDataParaPtBr={filterDatePtBr}
+          onDemoLaunch={(kind) => {
+            setDemoLaunchKind(kind);
+            if (kind === "passagem" || kind === "recebimento") {
+              setPassagemServicoOpen(true);
+            } else if (kind === "ocorrencia_vtr") {
+              setOcorrenciasModalOpen(true);
+            } else if (kind === "vistoria") {
+              setVistoriaAdministrativaMotorista(null);
+              setVistoriaMobileOpen(true);
+            }
+          }}
           onLogout={handleLogoutMotoristaMobile}
           onDetalheServico={() => setDetalheServicoOpen(true)}
           onVistoria={openVistoriaWithFirebaseProgress}

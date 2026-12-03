@@ -45,6 +45,8 @@ import {
   isVistoriaCloudStateHydrated,
   subscribeVistoriaCloudStateChange,
 } from "../lib/vistoriaCloudState";
+import { DEMO_FINISH_ALERT, MOBILE_DEMO_MARKER } from "../lib/mobileDemoExamples";
+import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 
 function addDaysToIso(iso: string, delta: number): string {
   const d = parseIsoDate(iso);
@@ -58,6 +60,9 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** Fluxo avulso: após senha no layout, escolhe-se viatura e abre-se o formulário para este motorista (sem exigir «S» na escala). */
   administrativeVistoriadorMotorista?: string | null;
+  /** Modo exemplo: abre formulário pré-preenchido e não grava ao confirmar. */
+  demoMode?: boolean;
+  demoMotorista?: string | null;
 };
 
 type RubricaSyncStage = "idle" | "preparing" | "uploadingRubrica" | "confirmingInspection";
@@ -133,6 +138,8 @@ export function MobileVistoriaFullscreen({
   open,
   onOpenChange,
   administrativeVistoriadorMotorista = null,
+  demoMode = false,
+  demoMotorista = null,
 }: Props) {
   const { runWithTrackedProgress } = useMobileLoadingOverlay();
   const { filterDatePtBr } = useSaidasMobileFilterDate();
@@ -200,6 +207,24 @@ export function MobileVistoriaFullscreen({
     if (!open) return;
     window.dispatchEvent(new CustomEvent<number>("sot-mobile-vistoria-progress", { detail: 15 }));
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !demoMode) return;
+    const motorista =
+      (demoMotorista ?? "").trim() || loadActiveMobileMotorista()?.trim() || "2°SG Thiago Lopes";
+    const viatura = viaturasCatalogo[0] || "EXM-0D01";
+    const checklist = checklistComOkPorDefeito(emptyChecklist());
+    checklist.eletricaLuzes = "Alterações";
+    const notes = emptyChecklistNotes();
+    notes.eletricaLuzes = `${MOBILE_DEMO_MARKER} Farol baixo direito intermitente (demonstração). Ao confirmar, nada será gravado.`;
+    setFormMotorista(motorista);
+    setFormViatura(viatura);
+    setLocalizacaoViatura("A Bordo");
+    setInspectionChecklist(checklist);
+    setInspectionChecklistNotes(notes);
+    setView("form");
+    inspectionFormDirtyRef.current = false;
+  }, [open, demoMode, demoMotorista, viaturasCatalogo]);
 
   useEffect(() => {
     if (!open || !cloudHydrated) return;
@@ -541,6 +566,16 @@ export function MobileVistoriaFullscreen({
     setRubricaSyncStage("preparing");
     try {
       progress?.setProgress(10);
+      if (demoMode) {
+        window.alert(DEMO_FINISH_ALERT);
+        rubricaModalIntentRef.current = null;
+        setRubricaOpen(false);
+        setRubricaSubmitPressed(false);
+        setRubricaSyncStage("idle");
+        rubricaPadRef.current?.clearPad();
+        onOpenChange(false);
+        return;
+      }
       if (!isViaturaLocalizacao(localizacaoViatura)) return;
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         window.alert("Sem conexao com a internet. A vistoria mobile salva apenas no Firebase quando online.");

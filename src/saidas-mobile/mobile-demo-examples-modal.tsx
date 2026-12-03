@@ -1,80 +1,29 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "../components/ui/button";
-import { useCatalogItems } from "../context/catalog-items-context";
-import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
-import { getCurrentDatePtBr } from "../lib/dateFormat";
 import {
+  activateMobileDemoMode,
   MOBILE_DEMO_EXAMPLE_OPTIONS,
-  runMobileDemoExample,
   type MobileDemoExampleKind,
 } from "../lib/mobileDemoExamples";
-import { listPassagensServicoDoDia } from "../lib/passagemServico";
-import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  motoristaLogado?: string | null;
-  /** Dia de referência (dd/mm/aaaa), normalmente o filtro mobile. */
-  dataParaPtBr?: string;
-  /** Chamado após carregar com sucesso (modo exemplo activo). */
-  onActivated?: () => void;
+  /** Após activar o modo, abre o fluxo correspondente. */
+  onLaunch: (kind: MobileDemoExampleKind) => void;
 };
 
-/** Modal (superutilizador): carrega dados de exemplo para demonstração. */
-export function MobileDemoExamplesModal({
-  open,
-  onOpenChange,
-  motoristaLogado = null,
-  dataParaPtBr,
-  onActivated,
-}: Props) {
-  const { items: catalog } = useCatalogItems();
-  const {
-    items,
-    addUnlinkedOccurrence,
-    addRecebimentoRubricaAPassagem,
-    removeUnlinkedOccurrencesByIds,
-    removeRecebimentoRubricaDaPassagem,
-  } = useUnlinkedOccurrences();
+/** Modal (superutilizador): escolhe o tipo de demonstração (sem gravar dados). */
+export function MobileDemoExamplesModal({ open, onOpenChange, onLaunch }: Props) {
   const [kind, setKind] = useState<MobileDemoExampleKind>("passagem");
-  const [busy, setBusy] = useState(false);
-
-  const placas = useMemo(() => {
-    const amb = catalog.ambulancias ?? [];
-    const adm = catalog.viaturasAdministrativas ?? [];
-    return [...amb, ...adm];
-  }, [catalog.ambulancias, catalog.viaturasAdministrativas]);
-
-  const motorista =
-    (motoristaLogado ?? "").trim() || loadActiveMobileMotorista()?.trim() || "2°SG Thiago Lopes";
-  const dataPara = (dataParaPtBr ?? "").trim() || getCurrentDatePtBr();
 
   if (!open) return null;
 
-  async function handleCarregar() {
-    setBusy(true);
-    try {
-      const msg = await runMobileDemoExample(kind, {
-        motorista,
-        placas,
-        dataParaPtBr: dataPara,
-        addUnlinkedOccurrence,
-        addRecebimentoRubricaAPassagem,
-        findPassagensDoDia: (dataDePtBr) => listPassagensServicoDoDia(items, dataDePtBr),
-        removeUnlinkedOccurrencesByIds,
-        removeRecebimentoRubricaDaPassagem,
-      });
-      onActivated?.();
-      window.alert(msg);
-      onOpenChange(false);
-    } catch (e) {
-      console.error("[SOT] Exemplo demo:", e);
-      window.alert(e instanceof Error ? e.message : "Não foi possível carregar o exemplo.");
-    } finally {
-      setBusy(false);
-    }
+  function handleIniciar() {
+    activateMobileDemoMode(kind);
+    onOpenChange(false);
+    onLaunch(kind);
   }
 
   return (
@@ -84,7 +33,7 @@ export function MobileDemoExamplesModal({
       aria-modal="true"
       aria-labelledby="demo-examples-modal-title"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onOpenChange(false);
+        if (e.target === e.currentTarget) onOpenChange(false);
       }}
     >
       <div
@@ -95,10 +44,10 @@ export function MobileDemoExamplesModal({
           id="demo-examples-modal-title"
           className="text-lg font-semibold text-[hsl(var(--foreground))]"
         >
-          Dados de exemplo
+          Modo exemplo
         </h2>
         <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
-          Escolha o tipo de demonstração a carregar neste aparelho.
+          Abre o fluxo com o motorista logado para demonstração. Ao finalizar, nada é gravado.
         </p>
         <label className="mt-4 flex flex-col gap-1.5 text-left">
           <span className="text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
@@ -107,9 +56,8 @@ export function MobileDemoExamplesModal({
           <select
             className="min-h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
             value={kind}
-            disabled={busy}
             onChange={(e) => setKind(e.target.value as MobileDemoExampleKind)}
-            aria-label="Tipo de dados de exemplo"
+            aria-label="Tipo de demonstração"
           >
             {MOBILE_DEMO_EXAMPLE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -122,16 +70,14 @@ export function MobileDemoExamplesModal({
           <Button
             type="button"
             className="min-h-11 w-full rounded-xl font-semibold"
-            disabled={busy}
-            onClick={() => void handleCarregar()}
+            onClick={handleIniciar}
           >
-            {busy ? "A carregar…" : "Carregar exemplo"}
+            Iniciar demonstração
           </Button>
           <Button
             type="button"
             variant="outline"
             className="min-h-11 w-full rounded-xl font-semibold"
-            disabled={busy}
             onClick={() => onOpenChange(false)}
           >
             Cancelar

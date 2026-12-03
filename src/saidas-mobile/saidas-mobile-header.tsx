@@ -2,11 +2,11 @@ import { FlaskConical, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../components/ui/button";
 import { CloudSyncIndicator } from "../components/cloud-sync-indicator";
-import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import {
-  clearMobileDemoExample,
+  deactivateMobileDemoMode,
   isMobileDemoModeActive,
   MOBILE_DEMO_MODE_EVENT,
+  type MobileDemoExampleKind,
 } from "../lib/mobileDemoExamples";
 import { cn } from "../lib/utils";
 import { MobileDemoExamplesModal } from "./mobile-demo-examples-modal";
@@ -22,8 +22,8 @@ type Props = {
   onOperarComoChange?: (motorista: string) => void;
   /** Superutilizador (e-mail): botão de dados de exemplo. */
   showDemoExamples?: boolean;
-  /** Dia de referência para os exemplos (dd/mm/aaaa). */
-  demoDataParaPtBr?: string;
+  /** Abre o fluxo de demonstração escolhido. */
+  onDemoLaunch?: (kind: MobileDemoExampleKind) => void;
   onLogout: () => void;
   onDetalheServico: () => void;
   onVistoria: () => void;
@@ -40,7 +40,7 @@ export function SaidasMobileHeader({
   operarComoOptions,
   onOperarComoChange,
   showDemoExamples = false,
-  demoDataParaPtBr,
+  onDemoLaunch,
   onLogout,
   onDetalheServico,
   onVistoria,
@@ -49,14 +49,9 @@ export function SaidasMobileHeader({
   onVistoriaAdministrativa,
   onCadastroMotorista,
 }: Props) {
-  const {
-    removeUnlinkedOccurrencesByIds,
-    removeRecebimentoRubricaDaPassagem,
-  } = useUnlinkedOccurrences();
   const [operarComoOpen, setOperarComoOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [demoActive, setDemoActive] = useState(() => isMobileDemoModeActive());
-  const [demoBusy, setDemoBusy] = useState(false);
   const showOperarComo =
     Boolean(operarComoOptions && operarComoOptions.length > 0 && onOperarComoChange);
   const ativo = motoristaLogado?.trim() || "";
@@ -72,24 +67,10 @@ export function SaidasMobileHeader({
     setOperarComoOpen(false);
   }
 
-  async function handleDemoIconClick() {
-    if (demoBusy) return;
+  function handleDemoIconClick() {
     if (demoActive) {
-      setDemoBusy(true);
-      try {
-        await clearMobileDemoExample({
-          removeUnlinkedOccurrencesByIds,
-          removeRecebimentoRubricaDaPassagem,
-        });
-        setDemoActive(false);
-      } catch (e) {
-        console.error("[SOT] Desactivar exemplo:", e);
-        window.alert(
-          e instanceof Error ? e.message : "Não foi possível desactivar o modo exemplo.",
-        );
-      } finally {
-        setDemoBusy(false);
-      }
+      deactivateMobileDemoMode();
+      setDemoActive(false);
       return;
     }
     setDemoOpen(true);
@@ -137,8 +118,7 @@ export function SaidasMobileHeader({
                     ? "Desactivar modo exemplo"
                     : "Carregar dados de exemplo"
                 }
-                title={demoActive ? "Modo exemplo activo — toque para desactivar" : "Dados de exemplo"}
-                disabled={demoBusy}
+                title={demoActive ? "Modo exemplo activo — toque para desactivar" : "Modo exemplo"}
               >
                 <FlaskConical
                   className={cn(
@@ -280,9 +260,10 @@ export function SaidasMobileHeader({
         <MobileDemoExamplesModal
           open={demoOpen}
           onOpenChange={setDemoOpen}
-          motoristaLogado={motoristaLogado}
-          dataParaPtBr={demoDataParaPtBr}
-          onActivated={() => setDemoActive(true)}
+          onLaunch={(kind) => {
+            setDemoActive(true);
+            onDemoLaunch?.(kind);
+          }}
         />
       ) : null}
     </header>

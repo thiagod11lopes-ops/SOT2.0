@@ -3,6 +3,10 @@ import { Ambulance, Building2 } from "lucide-react";
 import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { normalizeLegacyDateToPtBr, ptBrToIsoDate } from "../lib/dateFormat";
+import {
+  buildDemoOcorrenciaTexto,
+  DEMO_FINISH_ALERT,
+} from "../lib/mobileDemoExamples";
 import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 import { cn } from "../lib/utils";
 import {
@@ -32,6 +36,8 @@ type Props = {
   alignTop?: boolean;
   /** Nome do motorista logado (mobile); usado em ocorrências sem placa. */
   motoristaLogado?: string | null;
+  /** Modo exemplo: pré-preenche e não grava ao confirmar. */
+  demoMode?: boolean;
 };
 
 export function DepartureOcorrenciasCreateModal({
@@ -42,6 +48,7 @@ export function DepartureOcorrenciasCreateModal({
   ambulancias,
   alignTop = false,
   motoristaLogado = null,
+  demoMode = false,
 }: Props) {
   const titleId = useId();
   const textId = useId();
@@ -61,16 +68,29 @@ export function DepartureOcorrenciasCreateModal({
 
   useEffect(() => {
     if (!open) return;
-    setStep("tipo");
-    setTipo(null);
     setDataSaida(defaultDatePtBr);
-    setPlaca(NAO_VINCULAR_PLACA_VALUE);
-    setSinistroKey("");
-    setTexto("");
     setRubricaPadKey((k) => k + 1);
     setSaving(false);
     ensureVistoriaCloudStateSyncStarted();
-  }, [open, defaultDatePtBr]);
+    if (demoMode) {
+      const motoristaNome = (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim();
+      const placaDemo =
+        ambulancias.map((p) => p.trim()).find(Boolean) ||
+        viaturasAdministrativas.map((p) => p.trim()).find(Boolean) ||
+        "";
+      setTipo("Ambulância");
+      setPlaca(placaDemo || NAO_VINCULAR_PLACA_VALUE);
+      setSinistroKey("lanternagemGeral");
+      setTexto(buildDemoOcorrenciaTexto(motoristaNome));
+      setStep("form");
+      return;
+    }
+    setStep("tipo");
+    setTipo(null);
+    setPlaca(NAO_VINCULAR_PLACA_VALUE);
+    setSinistroKey("");
+    setTexto("");
+  }, [open, defaultDatePtBr, demoMode, motoristaLogado, ambulancias, viaturasAdministrativas]);
 
   const placaOptions = useMemo(() => {
     const base = tipo === "Ambulância" ? ambulancias : viaturasAdministrativas;
@@ -96,6 +116,12 @@ export function DepartureOcorrenciasCreateModal({
     const textoFinal = texto.trim();
     const data = dataSaida.trim();
     if (!tipo || !textoFinal || saving) return;
+
+    if (demoMode) {
+      window.alert(DEMO_FINISH_ALERT);
+      fechar();
+      return;
+    }
 
     const motoristaNome = (motoristaLogado ?? loadActiveMobileMotorista() ?? "").trim();
     const placaFinal = placa === NAO_VINCULAR_PLACA_VALUE ? "" : placa.trim();

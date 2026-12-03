@@ -30,6 +30,14 @@ import {
   type PassagemPapelEscala,
 } from "../lib/passagemServico";
 import { isRubricaImageDataUrl } from "../lib/rubricaDrawing";
+import {
+  buildDemoPassagemTexto,
+  buildDemoPassagemVirtual,
+  buildDemoRecebimentoObservacao,
+  DEMO_FINISH_ALERT,
+  resolveDemoDates,
+  type MobileDemoExampleKind,
+} from "../lib/mobileDemoExamples";
 import { cn } from "../lib/utils";
 import { Button } from "../components/ui/button";
 import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
@@ -54,6 +62,8 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   defaultDatePtBr: string;
   motoristaLogado?: string | null;
+  /** Modo exemplo: abre o fluxo e não grava ao confirmar. */
+  demoKind?: Extract<MobileDemoExampleKind, "passagem" | "recebimento"> | null;
 };
 
 export function PassagemServicoModal({
@@ -61,6 +71,7 @@ export function PassagemServicoModal({
   onOpenChange,
   defaultDatePtBr,
   motoristaLogado = null,
+  demoKind = null,
 }: Props) {
   const titleId = useId();
   const replaceTitleId = useId();
@@ -102,10 +113,7 @@ export function PassagemServicoModal({
   useEffect(() => {
     if (!open) return;
     setModo("sem");
-    setTexto(passagemTextoPadrao);
-    const hoje = getCurrentDatePtBr();
-    const de = addDaysPtBr(hoje, -1);
-    const para = hoje;
+    const { de, para } = resolveDemoDates(defaultDatePtBr || getCurrentDatePtBr());
     setDataDe(de);
     setDataPara(para);
     setReplaceConfirmOpen(false);
@@ -118,6 +126,26 @@ export function PassagemServicoModal({
     setForaEscalaOpen(false);
     setFluxo(null);
 
+    if (demoKind === "passagem") {
+      setTexto(buildDemoPassagemTexto(motoristaNome, de, para));
+      setFluxo("passagem");
+      return;
+    }
+    if (demoKind === "recebimento") {
+      setTexto(passagemTextoPadrao);
+      setObservacaoRecebimento(buildDemoRecebimentoObservacao(motoristaNome));
+      setPassagensRecebimento([
+        buildDemoPassagemVirtual({
+          motoristaQuePassa: "Colega de plantão (demo)",
+          dataDe: de,
+          dataPara: para,
+        }),
+      ]);
+      setFluxo("recebimento");
+      return;
+    }
+
+    setTexto(passagemTextoPadrao);
     const papel: PassagemPapelEscala = resolvePassagemPapelEscala(bundle, motoristaNome, de, para);
     if (!motoristaNome) {
       setForaEscalaOpen(true);
@@ -144,7 +172,7 @@ export function PassagemServicoModal({
       return;
     }
     setFluxo("recebimento");
-  }, [open, bundle, motoristaNome, items, onOpenChange, passagemTextoPadrao]);
+  }, [open, bundle, motoristaNome, items, onOpenChange, passagemTextoPadrao, demoKind, defaultDatePtBr]);
 
   const passagensDoDiaDe = useMemo(
     () => (isCompleteDatePtBr(dataDe) ? listPassagensServicoDoDia(items, dataDe) : []),
@@ -153,8 +181,9 @@ export function PassagemServicoModal({
 
   useEffect(() => {
     if (!open || fluxo !== "recebimento") return;
+    if (demoKind === "recebimento") return;
     setPassagensRecebimento(passagensDoDiaDe);
-  }, [open, fluxo, passagensDoDiaDe]);
+  }, [open, fluxo, passagensDoDiaDe, demoKind]);
 
   if (!open) return null;
 
@@ -204,6 +233,10 @@ export function PassagemServicoModal({
   function confirmarPassagem() {
     const payload = buildPayload();
     if (!payload) return;
+    if (demoKind === "passagem") {
+      abrirModalRubricaPassagem([]);
+      return;
+    }
     // Só a passagem deste motorista — a do colega de plantão permanece.
     const minhas = listPassagensServicoDoMotoristaNoDia(items, payload.dataSaida, motoristaNome);
     if (minhas.length > 0) {
@@ -222,15 +255,17 @@ export function PassagemServicoModal({
 
   function iniciarRecebimentoRubrica() {
     if (passagensRecebimento.length === 0) return;
-    if (!isPassagemServicoDiaCompleta(bundle, items, dataDe)) {
-      const isoDe = ptBrToIsoDate(dataDe);
-      const plantao = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
-      window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
-      return;
-    }
-    if (motoristaJaConfirmouRecebimentoNoDia(items, dataDe, motoristaNome)) {
-      window.alert("O recebimento desta passagem já foi confirmado por si.");
-      return;
+    if (demoKind !== "recebimento") {
+      if (!isPassagemServicoDiaCompleta(bundle, items, dataDe)) {
+        const isoDe = ptBrToIsoDate(dataDe);
+        const plantao = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
+        window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
+        return;
+      }
+      if (motoristaJaConfirmouRecebimentoNoDia(items, dataDe, motoristaNome)) {
+        window.alert("O recebimento desta passagem já foi confirmado por si.");
+        return;
+      }
     }
     setRubricaOpen(true);
   }
@@ -239,6 +274,12 @@ export function PassagemServicoModal({
     const dataUrl = (rubricaPadRef.current?.getDataUrl() ?? "").trim();
     if (!dataUrl || !isRubricaImageDataUrl(dataUrl)) {
       window.alert("Desenhe a rubrica antes de confirmar.");
+      return;
+    }
+
+    if (demoKind === "passagem" || demoKind === "recebimento") {
+      window.alert(DEMO_FINISH_ALERT);
+      fechar();
       return;
     }
 
