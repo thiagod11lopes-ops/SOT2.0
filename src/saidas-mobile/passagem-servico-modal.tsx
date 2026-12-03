@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDetalheServico } from "../context/detalhe-servico-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import {
-  addDaysPtBr,
   getCurrentDatePtBr,
   isCompleteDatePtBr,
   normalizeDatePtBrWithCaret,
