@@ -36,14 +36,6 @@ export function isMobileSuperuserEmail(email: string | null | undefined): boolea
   return normalizeAccessEmail(email ?? "") === MOBILE_SUPERUSER_EMAIL;
 }
 
-/**
- * @deprecated Preferir e-mail (`isMobileSuperuserEmail` / `isAuthMobileSuperuser`).
- * Mantido só para mensagens/compat; já não desbloqueia o superutilizador.
- */
-export function isMobileSuperuserMotorista(_name: string | null | undefined): boolean {
-  return false;
-}
-
 /** Superutilizador = e-mail da sessão (ou o passado explicitamente) é o autorizado. */
 export function isMobileSuperuserIdentity(args: {
   motorista?: string | null;
