@@ -8,7 +8,7 @@ import { useDepartures } from "../context/departures-context";
 import {
   clearMobileMotoristaSession,
   findMobileMotoristaCredentialByName,
-  isMobileSuperuserMotorista,
+  isMobileSuperuserIdentity,
   loadActiveMobileMotorista,
   loadAuthMobileMotorista,
   MOBILE_OPEN_MOTORISTA_LOGIN_EVENT,
@@ -172,7 +172,7 @@ export function SaidasLayout() {
     () => loadAuthMobileMotorista(),
   );
   const loginObrigatorio = !motoristaLogadoMobile?.trim();
-  const superuserAuth = isMobileSuperuserMotorista(authMotoristaMobile);
+  const superuserAuth = isMobileSuperuserIdentity({ motorista: authMotoristaMobile });
 
   useEffect(() => {
     const onOpenLogin = (event: Event) => {
@@ -323,9 +323,9 @@ export function SaidasLayout() {
       }
     }
     if (!fromIniciarSaida) {
-      if (isMobileSuperuserMotorista(motorista)) {
+      if (isMobileSuperuserIdentity({ motorista, email })) {
         window.alert(
-          `Login efetuado como ${motorista}. Pode selecionar outro motorista em «Operar como» e usar a última rubrica dele nos processos.`,
+          `Login efetuado como ${motorista}. Pode selecionar outro motorista no ícone de utilizadores (ao lado da escala do pão) e usar a última rubrica dele nos processos.`,
         );
       } else {
         window.alert(`Login efetuado como ${motorista}. O acesso ficou guardado neste aparelho.`);

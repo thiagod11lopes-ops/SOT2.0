@@ -99,7 +99,13 @@ function canonicalizeMotoristaName(value: string): string {
   const up = t.toUpperCase();
   if (t.toUpperCase() === "MN PRADO") return "MN Prado";
   if (up === "SG GODINHO" || up === "1°SG GODINHO") return "1°SG Godinho";
-  if (up === "SG THIAGO" || up === "SG THIAGO LOPES" || up === "2°SG THIAGO LOPES") {
+  if (
+    up === "SG THIAGO" ||
+    up === "SG THIAGO LOPES" ||
+    up === "THIAGO LOPES" ||
+    up === "2°SG THIAGO LOPES" ||
+    up === "2ºSG THIAGO LOPES"
+  ) {
     return "2°SG Thiago Lopes";
   }
   if (up === "SG GERSON" || up === "SG GERSON ROCHA" || up === "2°SG GERSON ROCHA") {

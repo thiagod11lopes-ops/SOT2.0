@@ -254,12 +254,17 @@ export function normalizeDriverKey(name: string): string {
     .replace(/\s+/g, " ")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
+    .toLowerCase()
+    // «º» (ordinal) e «°» (grau) tratam-se iguais; «2° SG» → «2°sg»
+    .replace(/[º°]/g, "°")
+    .replace(/(\d)°\s*sg\b/g, "$1°sg");
   const aliases: Record<string, string> = {
     "sg godinho": "1°sg godinho",
     "1°sg godinho": "1°sg godinho",
     "sg thiago": "2°sg thiago lopes",
     "sg thiago lopes": "2°sg thiago lopes",
+    "thiago lopes": "2°sg thiago lopes",
+    "2°sg thiago": "2°sg thiago lopes",
     "2°sg thiago lopes": "2°sg thiago lopes",
     "sg gerson": "2°sg gerson rocha",
     "sg gerson rocha": "2°sg gerson rocha",

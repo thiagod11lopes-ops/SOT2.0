@@ -19,13 +19,37 @@ export function isSaidasMobileRoute(): boolean {
   return typeof window !== "undefined" && /^#\/saidas(\/|$)/.test(window.location.hash);
 }
 
+/** E-mail Firebase do superutilizador mobile (Thiago Lopes). */
+export const MOBILE_SUPERUSER_EMAIL = "thiagod11lopes@gmail.com";
+
+export function isMobileSuperuserEmail(email: string | null | undefined): boolean {
+  return normalizeAccessEmail(email ?? "") === MOBILE_SUPERUSER_EMAIL;
+}
+
 /**
  * Apenas o login do Thiago Lopes pode operar como outros motoristas
  * e reutilizar as últimas rubricas deles — e só na rota mobile.
+ * Aceita variantes do nome (2°/2º/SG/só «Thiago Lopes»).
  */
 export function isMobileSuperuserMotorista(name: string | null | undefined): boolean {
   const key = normalizeNameKey(name ?? "");
-  return key === "2°sg thiago lopes";
+  if (!key) return false;
+  if (key === "2°sg thiago lopes") return true;
+  // Fallback: qualquer posto + «thiago lopes» (ex.: «1sg ef thiago lopes»).
+  return /\bthiago lopes$/.test(key);
+}
+
+/** True se o nome ou o e-mail ligado à conta autenticada for o superutilizador. */
+export function isMobileSuperuserIdentity(args: {
+  motorista?: string | null;
+  email?: string | null;
+}): boolean {
+  if (isMobileSuperuserMotorista(args.motorista)) return true;
+  if (isMobileSuperuserEmail(args.email)) return true;
+  const nome = (args.motorista ?? "").trim();
+  if (!nome) return false;
+  const linked = findMobileMotoristaCredentialByName(nome);
+  return isMobileSuperuserEmail(linked?.email);
 }
 
 function normalizeNameKey(value: string): string {
@@ -166,7 +190,7 @@ export function setActiveMobileMotorista(motorista: string | null): void {
  */
 export function isAuthMobileSuperuser(): boolean {
   if (!isSaidasMobileRoute()) return false;
-  return isMobileSuperuserMotorista(loadAuthMobileMotorista());
+  return isMobileSuperuserIdentity({ motorista: loadAuthMobileMotorista() });
 }
 
 /**
@@ -176,7 +200,7 @@ export function isAuthMobileSuperuser(): boolean {
 export function setOperarComoMotorista(motoristaAlvo: string): boolean {
   if (!isSaidasMobileRoute()) return false;
   const auth = loadAuthMobileMotorista();
-  if (!isMobileSuperuserMotorista(auth)) return false;
+  if (!isMobileSuperuserIdentity({ motorista: auth })) return false;
   const alvo = motoristaAlvo.trim();
   if (!alvo) return false;
   setActiveMobileMotorista(alvo);
