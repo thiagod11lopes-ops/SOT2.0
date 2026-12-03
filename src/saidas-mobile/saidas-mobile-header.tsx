@@ -1,7 +1,10 @@
-import { ShieldCheck, UserPlus } from "lucide-react";
+import { ShieldCheck, UserPlus, UsersRound } from "lucide-react";
+import { useState } from "react";
+import { Button } from "../components/ui/button";
 import { CloudSyncIndicator } from "../components/cloud-sync-indicator";
 import { SaidasHeaderEscalaPao } from "./saidas-header-escala-pao";
 import { SaidasMobileHeaderStatus } from "./saidas-mobile-header-status";
+import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
 
 type Props = {
   motoristaLogado: string | null;
@@ -32,8 +35,16 @@ export function SaidasMobileHeader({
   onVistoriaAdministrativa,
   onCadastroMotorista,
 }: Props) {
+  const [operarComoOpen, setOperarComoOpen] = useState(false);
   const showOperarComo =
     Boolean(operarComoOptions && operarComoOptions.length > 0 && onOperarComoChange);
+  const ativo = motoristaLogado?.trim() || "";
+
+  function escolherMotorista(nome: string) {
+    onOperarComoChange?.(nome);
+    setOperarComoOpen(false);
+  }
+
   return (
     <header
       className="saidas-mobile-header sticky top-0 z-20 w-full min-w-0 px-3 pt-[calc(0.35rem+var(--safe-top))] sm:px-4"
@@ -47,6 +58,19 @@ export function SaidasMobileHeader({
           </div>
           <div className="saidas-mobile-header-toolbar" aria-label="Ferramentas">
             <SaidasHeaderEscalaPao />
+            {showOperarComo ? (
+              <button
+                type="button"
+                onClick={() => setOperarComoOpen(true)}
+                className="saidas-mobile-header-icon-btn"
+                aria-haspopup="dialog"
+                aria-expanded={operarComoOpen}
+                aria-label="Operar como outro motorista"
+                title={ativo ? `Operar como: ${ativo}` : "Operar como"}
+              >
+                <UsersRound className="h-[1.05rem] w-[1.05rem] text-[hsl(var(--primary))]" aria-hidden />
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={onVistoriaAdministrativa}
@@ -106,28 +130,6 @@ export function SaidasMobileHeader({
           </button>
         </nav>
 
-        {showOperarComo ? (
-          <div className="saidas-mobile-header-row px-0.5 pb-1">
-            <label className="flex w-full min-w-0 flex-col gap-1 text-left">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
-                Conta {authMotorista?.trim() || "admin"} — operar como
-              </span>
-              <select
-                className="min-h-10 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
-                value={motoristaLogado?.trim() || ""}
-                onChange={(e) => onOperarComoChange?.(e.target.value)}
-                aria-label="Selecionar motorista para operar"
-              >
-                {operarComoOptions!.map((nome) => (
-                  <option key={nome} value={nome}>
-                    {nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        ) : null}
-
         <div className="saidas-mobile-header-row saidas-mobile-header-row--session">
           <SaidasMobileHeaderStatus
             motoristaLogado={motoristaLogado}
@@ -136,6 +138,65 @@ export function SaidasMobileHeader({
           />
         </div>
       </div>
+
+      {showOperarComo && operarComoOpen ? (
+        <div
+          className={`${MOBILE_MODAL_OVERLAY_CLASS} z-[450]`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="operar-como-modal-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setOperarComoOpen(false);
+          }}
+          onTouchEnd={(e) => {
+            if (e.target === e.currentTarget) setOperarComoOpen(false);
+          }}
+        >
+          <div
+            className="flex max-h-[min(32rem,78vh)] w-full max-w-sm flex-col rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <h2
+              id="operar-como-modal-title"
+              className="text-lg font-semibold text-[hsl(var(--foreground))]"
+            >
+              Operar como
+            </h2>
+            <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
+              Conta {authMotorista?.trim() || "admin"} — escolha o motorista efectivo.
+            </p>
+            <ul className="mt-3 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-0.5">
+              {operarComoOptions!.map((nome) => {
+                const selected = ativo.toLowerCase() === nome.trim().toLowerCase();
+                return (
+                  <li key={nome}>
+                    <button
+                      type="button"
+                      onClick={() => escolherMotorista(nome)}
+                      className={
+                        selected
+                          ? "flex min-h-11 w-full items-center rounded-xl bg-[hsl(var(--primary))] px-3 text-left text-sm font-semibold text-[hsl(var(--primary-foreground))]"
+                          : "flex min-h-11 w-full items-center rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-left text-sm text-[hsl(var(--foreground))]"
+                      }
+                      aria-current={selected ? "true" : undefined}
+                    >
+                      {nome}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-4 min-h-11 w-full rounded-xl font-semibold"
+              onClick={() => setOperarComoOpen(false)}
+            >
+              Fechar
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </header>
   );
 }
