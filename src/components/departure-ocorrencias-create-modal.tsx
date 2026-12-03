@@ -358,6 +358,7 @@ export function DepartureOcorrenciasCreateModal({
             ) : null}
             <OccurrenceRubricaCapturePanel
               padKey={rubricaPadKey}
+              motoristaLabel={motoristaLogado ?? loadActiveMobileMotorista()}
               onCancel={() => {
                 if (!saving) setStep("form");
               }}

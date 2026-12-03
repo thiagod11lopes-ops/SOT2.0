@@ -43,6 +43,7 @@ import {
 } from "../lib/vistoriaCloudState";
 import { listMarcarEstadoViaturaPorPlaca } from "../lib/novaOcorrenciaAvisos";
 import { IniciarSaidaAvisosModal } from "./iniciar-saida-avisos-modal";
+import { ReuseLastRubricaButton } from "./reuse-last-rubrica-button";
 import { TripPermissionsModal } from "./trip-permissions-modal";
 import { NavigationOfferModal } from "./navigation-offer-modal";
 import { NavigationFullScreenModal } from "./navigation-fullscreen-modal";
@@ -1010,8 +1011,14 @@ export function DepartureCard({
               key={record.id}
               ref={rubricaPadRef}
               initialDataUrl={isRubricaImageDataUrl(record.rubrica) ? record.rubrica : null}
+              motoristaLabel={loadActiveMobileMotorista()}
             />
             <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <ReuseLastRubricaButton
+                motorista={loadActiveMobileMotorista()}
+                className="min-h-11 rounded-xl font-medium"
+                onLoad={(url) => rubricaPadRef.current?.loadDataUrl(url)}
+              />
               <Button
                 type="button"
                 className="min-h-11 rounded-xl font-medium text-black"

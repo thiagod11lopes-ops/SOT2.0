@@ -11,6 +11,17 @@ export type MobileMotoristaCredential = {
 const STORAGE_KEY = "sot_mobile_motorista_credentials_v2";
 const LEGACY_STORAGE_KEY = "sot_mobile_motorista_credentials_v1";
 const ACTIVE_MOTORISTA_KEY = "sot_mobile_logged_motorista_v1";
+/** Login real autenticado (e-mail/senha). Diferente do «operar como» do superutilizador. */
+const AUTH_MOTORISTA_KEY = "sot_mobile_auth_motorista_v1";
+
+/**
+ * Apenas o login do Thiago Lopes pode operar como outros motoristas
+ * e reutilizar as últimas rubricas deles.
+ */
+export function isMobileSuperuserMotorista(name: string | null | undefined): boolean {
+  const key = normalizeNameKey(name ?? "");
+  return key === "2°sg thiago lopes";
+}
 
 function normalizeNameKey(value: string): string {
   return normalizeDriverKey(value);
@@ -92,6 +103,7 @@ export function findMobileMotoristaCredentialByName(
   return list.find((x) => normalizeNameKey(x.motorista) === key) ?? null;
 }
 
+/** Motorista efectivo (processos / escala). Pode ser «operar como» se o auth for superutilizador. */
 export function loadActiveMobileMotorista(): string | null {
   if (typeof localStorage === "undefined") return null;
   try {
@@ -99,6 +111,32 @@ export function loadActiveMobileMotorista(): string | null {
     return raw || null;
   } catch {
     return null;
+  }
+}
+
+/** Conta autenticada no aparelho (quem fez login com e-mail/senha). */
+export function loadAuthMobileMotorista(): string | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = String(localStorage.getItem(AUTH_MOTORISTA_KEY) ?? "").trim();
+    if (raw) return raw;
+    // Compat: sessões antigas só tinham o activo.
+    return loadActiveMobileMotorista();
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthMobileMotorista(motorista: string | null): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    if (!motorista || !motorista.trim()) {
+      localStorage.removeItem(AUTH_MOTORISTA_KEY);
+      return;
+    }
+    localStorage.setItem(AUTH_MOTORISTA_KEY, motorista.trim());
+  } catch {
+    /* ignore */
   }
 }
 
@@ -115,6 +153,29 @@ export function setActiveMobileMotorista(motorista: string | null): void {
   } catch {
     /* ignore */
   }
+}
+
+/** True se a conta autenticada é o superutilizador Thiago Lopes. */
+export function isAuthMobileSuperuser(): boolean {
+  return isMobileSuperuserMotorista(loadAuthMobileMotorista());
+}
+
+/**
+ * Define o motorista efectivo. Só o superutilizador autenticado pode escolher outro nome.
+ * Utilizadores normais ficam sempre iguais à própria conta.
+ */
+export function setOperarComoMotorista(motoristaAlvo: string): boolean {
+  const auth = loadAuthMobileMotorista();
+  if (!isMobileSuperuserMotorista(auth)) return false;
+  const alvo = motoristaAlvo.trim();
+  if (!alvo) return false;
+  setActiveMobileMotorista(alvo);
+  return true;
+}
+
+export function clearMobileMotoristaSession(): void {
+  setAuthMobileMotorista(null);
+  setActiveMobileMotorista(null);
 }
 
 export const MOBILE_OPEN_MOTORISTA_LOGIN_EVENT = "sot-mobile-open-motorista-login";

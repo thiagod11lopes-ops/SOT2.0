@@ -1,11 +1,15 @@
 type Props = {
   motoristaLogado: string | null;
+  /** Conta autenticada (superutilizador), se diferente do efectivo. */
+  authMotorista?: string | null;
   onLogout: () => void;
 };
 
 /** Faixa de sessão do motorista no cabeçalho mobile. */
-export function SaidasMobileHeaderStatus({ motoristaLogado, onLogout }: Props) {
+export function SaidasMobileHeaderStatus({ motoristaLogado, authMotorista = null, onLogout }: Props) {
   const logado = motoristaLogado?.trim() ?? "";
+  const auth = authMotorista?.trim() ?? "";
+  const operarComo = Boolean(auth && logado && auth.toLowerCase() !== logado.toLowerCase());
 
   return (
     <div
@@ -15,10 +19,18 @@ export function SaidasMobileHeaderStatus({ motoristaLogado, onLogout }: Props) {
           : "saidas-mobile-header-session"
       }
       aria-label="Estado da sessão"
-      title={logado ? `Motorista logado: ${logado}` : "Nenhum motorista autenticado no mobile"}
+      title={
+        logado
+          ? operarComo
+            ? `Conta ${auth} a operar como ${logado}`
+            : `Motorista logado: ${logado}`
+          : "Nenhum motorista autenticado no mobile"
+      }
     >
       <span className="saidas-mobile-header-session-dot" aria-hidden />
-      <span className="saidas-mobile-header-session-label">Motorista</span>
+      <span className="saidas-mobile-header-session-label">
+        {operarComo ? "Operar como" : "Motorista"}
+      </span>
       {logado ? (
         <>
           <span className="saidas-mobile-header-session-value">{logado}</span>

@@ -5,6 +5,10 @@ import { SaidasMobileHeaderStatus } from "./saidas-mobile-header-status";
 
 type Props = {
   motoristaLogado: string | null;
+  authMotorista?: string | null;
+  /** Superutilizador: lista para «operar como». */
+  operarComoOptions?: string[];
+  onOperarComoChange?: (motorista: string) => void;
   onLogout: () => void;
   onDetalheServico: () => void;
   onVistoria: () => void;
@@ -17,6 +21,9 @@ type Props = {
 /** Cabeçalho mobile reorganizado: marca, ferramentas, ações e sessão. */
 export function SaidasMobileHeader({
   motoristaLogado,
+  authMotorista = null,
+  operarComoOptions,
+  onOperarComoChange,
   onLogout,
   onDetalheServico,
   onVistoria,
@@ -25,6 +32,8 @@ export function SaidasMobileHeader({
   onVistoriaAdministrativa,
   onCadastroMotorista,
 }: Props) {
+  const showOperarComo =
+    Boolean(operarComoOptions && operarComoOptions.length > 0 && onOperarComoChange);
   return (
     <header
       className="saidas-mobile-header sticky top-0 z-20 w-full min-w-0 px-3 pt-[calc(0.35rem+var(--safe-top))] sm:px-4"
@@ -97,8 +106,34 @@ export function SaidasMobileHeader({
           </button>
         </nav>
 
+        {showOperarComo ? (
+          <div className="saidas-mobile-header-row px-0.5 pb-1">
+            <label className="flex w-full min-w-0 flex-col gap-1 text-left">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
+                Conta {authMotorista?.trim() || "admin"} — operar como
+              </span>
+              <select
+                className="min-h-10 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/40"
+                value={motoristaLogado?.trim() || ""}
+                onChange={(e) => onOperarComoChange?.(e.target.value)}
+                aria-label="Selecionar motorista para operar"
+              >
+                {operarComoOptions!.map((nome) => (
+                  <option key={nome} value={nome}>
+                    {nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : null}
+
         <div className="saidas-mobile-header-row saidas-mobile-header-row--session">
-          <SaidasMobileHeaderStatus motoristaLogado={motoristaLogado} onLogout={onLogout} />
+          <SaidasMobileHeaderStatus
+            motoristaLogado={motoristaLogado}
+            authMotorista={authMotorista}
+            onLogout={onLogout}
+          />
         </div>
       </div>
     </header>

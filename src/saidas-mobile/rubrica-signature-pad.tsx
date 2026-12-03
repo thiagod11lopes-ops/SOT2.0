@@ -13,6 +13,8 @@ export type RubricaSignaturePadHandle = {
   getDataUrl: () => string;
   /** Limpa o desenho. */
   clearPad: () => void;
+  /** Carrega uma rubrica PNG já existente (ex.: última rubrica do motorista). */
+  loadDataUrl: (dataUrl: string) => void;
 };
 
 type Props = {
@@ -319,8 +321,14 @@ export const RubricaSignaturePad = forwardRef<RubricaSignaturePadHandle, Props>(
           hasInkRef.current = false;
           sizeAndClear();
         },
+        loadDataUrl: (dataUrl: string) => {
+          const init = dataUrl.trim();
+          if (!init.startsWith("data:image")) return;
+          sizeAndClear();
+          paintInitial(init);
+        },
       }),
-      [nomeTrim, sizeAndClear],
+      [nomeTrim, paintInitial, sizeAndClear],
     );
 
     return (

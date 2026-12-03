@@ -34,6 +34,7 @@ import { cn } from "../lib/utils";
 import { Button } from "../components/ui/button";
 import { MOBILE_MODAL_OVERLAY_CLASS } from "./mobileModalOverlayClass";
 import { RubricaSignaturePad, type RubricaSignaturePadHandle } from "./rubrica-signature-pad";
+import { ReuseLastRubricaButton } from "./reuse-last-rubrica-button";
 import type { UnlinkedDepartureOccurrence } from "../types/unlinkedOccurrence";
 
 export { PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO };
@@ -736,6 +737,11 @@ export function PassagemServicoModal({
               motoristaLabel={motoristaNome || null}
             />
             <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <ReuseLastRubricaButton
+                motorista={motoristaNome}
+                className="min-h-11 rounded-xl font-medium"
+                onLoad={(url) => rubricaPadRef.current?.loadDataUrl(url)}
+              />
               <Button
                 type="button"
                 className="min-h-11 rounded-xl font-medium text-black"

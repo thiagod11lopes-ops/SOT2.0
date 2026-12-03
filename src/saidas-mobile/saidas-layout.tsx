@@ -6,10 +6,15 @@ import { Button } from "../components/ui/button";
 import { useCatalogItems } from "../context/catalog-items-context";
 import { useDepartures } from "../context/departures-context";
 import {
+  clearMobileMotoristaSession,
   findMobileMotoristaCredentialByName,
+  isMobileSuperuserMotorista,
   loadActiveMobileMotorista,
+  loadAuthMobileMotorista,
   MOBILE_OPEN_MOTORISTA_LOGIN_EVENT,
   setActiveMobileMotorista,
+  setAuthMobileMotorista,
+  setOperarComoMotorista,
   upsertMobileMotoristaCredential,
   type OpenMobileMotoristaLoginDetail,
 } from "../lib/mobileMotoristaCredentials";
@@ -163,7 +168,11 @@ export function SaidasLayout() {
   const [motoristaLogadoMobile, setMotoristaLogadoMobile] = useState<string | null>(
     () => loadActiveMobileMotorista(),
   );
+  const [authMotoristaMobile, setAuthMotoristaMobile] = useState<string | null>(
+    () => loadAuthMobileMotorista(),
+  );
   const loginObrigatorio = !motoristaLogadoMobile?.trim();
+  const superuserAuth = isMobileSuperuserMotorista(authMotoristaMobile);
 
   useEffect(() => {
     const onOpenLogin = (event: Event) => {
@@ -287,6 +296,8 @@ export function SaidasLayout() {
 
   function concluirLoginMotorista(motorista: string, email: string, fromIniciarSaida: boolean) {
     upsertMobileMotoristaCredential({ motorista, email });
+    setAuthMobileMotorista(motorista);
+    setAuthMotoristaMobile(motorista);
     setActiveMobileMotorista(motorista);
     setMotoristaLogadoMobile(motorista);
     void ativarAvisoNoCelular(motorista, true);
@@ -312,7 +323,13 @@ export function SaidasLayout() {
       }
     }
     if (!fromIniciarSaida) {
-      window.alert(`Login efetuado como ${motorista}. O acesso ficou guardado neste aparelho.`);
+      if (isMobileSuperuserMotorista(motorista)) {
+        window.alert(
+          `Login efetuado como ${motorista}. Pode selecionar outro motorista em «Operar como» e usar a última rubrica dele nos processos.`,
+        );
+      } else {
+        window.alert(`Login efetuado como ${motorista}. O acesso ficou guardado neste aparelho.`);
+      }
     }
   }
 
@@ -424,12 +441,22 @@ export function SaidasLayout() {
   }
 
   function handleLogoutMotoristaMobile() {
-    if (motoristaLogadoMobile?.trim()) {
-      void disableMobilePushSubscriptionForMotorista(motoristaLogadoMobile);
+    const auth = authMotoristaMobile?.trim() || motoristaLogadoMobile?.trim() || "";
+    if (auth) {
+      void disableMobilePushSubscriptionForMotorista(auth);
       void clearPushSubscription();
     }
-    setActiveMobileMotorista(null);
+    clearMobileMotoristaSession();
+    setAuthMotoristaMobile(null);
     setMotoristaLogadoMobile(null);
+  }
+
+  function handleOperarComoChange(nome: string) {
+    if (!setOperarComoMotorista(nome)) {
+      window.alert("Apenas o login do Thiago Lopes pode operar como outros motoristas.");
+      return;
+    }
+    setMotoristaLogadoMobile(nome.trim());
   }
 
   function closeVistoriaAdminModal() {
@@ -862,6 +889,9 @@ export function SaidasLayout() {
       {navigationActive ? null : (
         <SaidasMobileHeader
           motoristaLogado={motoristaLogadoMobile}
+          authMotorista={authMotoristaMobile}
+          operarComoOptions={superuserAuth ? motoristasCatalogoOrdenados : undefined}
+          onOperarComoChange={superuserAuth ? handleOperarComoChange : undefined}
           onLogout={handleLogoutMotoristaMobile}
           onDetalheServico={() => setDetalheServicoOpen(true)}
           onVistoria={openVistoriaWithFirebaseProgress}

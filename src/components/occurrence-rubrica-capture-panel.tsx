@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import { RubricaSignaturePad, type RubricaSignaturePadHandle } from "../saidas-mobile/rubrica-signature-pad";
+import { ReuseLastRubricaButton } from "../saidas-mobile/reuse-last-rubrica-button";
 import { Button } from "./ui/button";
 
 type Props = {
@@ -7,6 +8,8 @@ type Props = {
   description?: string;
   padKey?: string | number;
   initialRubrica?: string | null;
+  /** Motorista efectivo — permite «Usar última rubrica» ao superutilizador. */
+  motoristaLabel?: string | null;
   onCancel: () => void;
   onConfirm: (rubricaDataUrl: string) => void;
 };
@@ -17,6 +20,7 @@ export function OccurrenceRubricaCapturePanel({
   description = "Desenhe a rubrica com o dedo ou o rato. Aparece ao lado da ocorrência no PDF.",
   padKey = "occ-rubrica",
   initialRubrica = null,
+  motoristaLabel = null,
   onCancel,
   onConfirm,
 }: Props) {
@@ -38,8 +42,17 @@ export function OccurrenceRubricaCapturePanel({
         {title}
       </h3>
       <p className="text-sm text-[hsl(var(--muted-foreground))]">{description}</p>
-      <RubricaSignaturePad key={padKey} ref={rubricaPadRef} initialDataUrl={initialRubrica} />
+      <RubricaSignaturePad
+        key={padKey}
+        ref={rubricaPadRef}
+        initialDataUrl={initialRubrica}
+        motoristaLabel={motoristaLabel}
+      />
       <div className="flex flex-wrap justify-end gap-2">
+        <ReuseLastRubricaButton
+          motorista={motoristaLabel}
+          onLoad={(url) => rubricaPadRef.current?.loadDataUrl(url)}
+        />
         <Button type="button" variant="default" onClick={() => rubricaPadRef.current?.clearPad()}>
           Limpar
         </Button>
