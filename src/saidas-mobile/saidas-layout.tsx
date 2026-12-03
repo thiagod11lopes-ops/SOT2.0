@@ -34,14 +34,9 @@ import {
 import { cn } from "../lib/utils";
 import { useDetalheServico } from "../context/detalhe-servico-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
-import { listMotoristasComServicoOuRotinaNoDia } from "../lib/detalheServicoDayMarkers";
 import { resolveBloqueioRegistroPorPassagemPendente } from "../lib/passagemServico";
 import { getVistoriaCloudState, subscribeVistoriaCloudStateChange } from "../lib/vistoriaCloudState";
-import {
-  normalizeDriverKey,
-  nomesMotoristaVistoriaEquivalentes,
-  resolveViaturasParaMotoristaEscalaNoDia,
-} from "../lib/vistoriaInspectionShared";
+import { normalizeDriverKey } from "../lib/vistoriaInspectionShared";
 import {
   clearPushSubscription,
   ensurePushSubscription,
@@ -50,9 +45,17 @@ import {
 } from "../lib/mobilePushNotifications";
 import {
   getMobileDemoKind,
+  isMobileDemoModeActive,
   MOBILE_DEMO_MODE_EVENT,
   type MobileDemoExampleKind,
 } from "../lib/mobileDemoExamples";
+import {
+  resolveMobileMotoristaPendencias,
+  shouldFirePendenciaNotification,
+  VISTORIA_PENDENCIA_HORA,
+  VISTORIA_PENDENCIA_MINUTO,
+} from "../lib/mobileMotoristaPendencias";
+import { getCurrentDatePtBr } from "../lib/dateFormat";
 import {
   disableMobilePushSubscriptionForMotorista,
   saveMobilePushSubscriptionForMotorista,
@@ -80,8 +83,8 @@ const DEFAULT_ALARMES_CONFIG: AlarmesConfig = {
   beforeDepartureEnabled: false,
   beforeDepartureMinutes: 15,
   beforeDepartureSound: "som1",
-  vistoriaPendenteEnabled: false,
-  vistoriaPendenteTime: "14:00",
+  vistoriaPendenteEnabled: true,
+  vistoriaPendenteTime: `${String(VISTORIA_PENDENCIA_HORA).padStart(2, "0")}:${String(VISTORIA_PENDENCIA_MINUTO).padStart(2, "0")}`,
   vistoriaPendenteSound: "som1",
 };
 
@@ -104,7 +107,7 @@ function loadAlarmesConfig(): AlarmesConfig {
       vistoriaPendenteTime:
         typeof parsed.vistoriaPendenteTime === "string" && /^\d{2}:\d{2}$/.test(parsed.vistoriaPendenteTime)
           ? parsed.vistoriaPendenteTime
-          : "14:00",
+          : DEFAULT_ALARMES_CONFIG.vistoriaPendenteTime,
       vistoriaPendenteSound: isValidSound(parsed.vistoriaPendenteSound)
         ? parsed.vistoriaPendenteSound
         : DEFAULT_ALARMES_CONFIG.vistoriaPendenteSound,
@@ -163,12 +166,20 @@ export function SaidasLayout() {
   const [demoLaunchKind, setDemoLaunchKind] = useState<MobileDemoExampleKind | null>(
     () => getMobileDemoKind(),
   );
+  const [vistoriaCloudTick, setVistoriaCloudTick] = useState(0);
 
   useEffect(() => {
     const sync = () => setDemoLaunchKind(getMobileDemoKind());
     window.addEventListener(MOBILE_DEMO_MODE_EVENT, sync);
     return () => window.removeEventListener(MOBILE_DEMO_MODE_EVENT, sync);
   }, []);
+
+  useEffect(() => {
+    return subscribeVistoriaCloudStateChange(() => {
+      setVistoriaCloudTick((n) => n + 1);
+    });
+  }, []);
+
   const [vistoriaAdministrativaMotorista, setVistoriaAdministrativaMotorista] = useState<string | null>(null);
   const [vistoriaAdminModalOpen, setVistoriaAdminModalOpen] = useState(false);
   const [vistoriaAdminMotoristaId, setVistoriaAdminMotoristaId] = useState("");
@@ -190,6 +201,35 @@ export function SaidasLayout() {
   const [authEmailMobile, setAuthEmailMobile] = useState<string | null>(() => loadAuthMobileEmail());
   const loginObrigatorio = !motoristaLogadoMobile?.trim();
   const superuserAuth = isMobileSuperuserEmail(authEmailMobile);
+
+  const motoristaPendencias = useMemo(() => {
+    void vistoriaCloudTick;
+    if (isMobileDemoModeActive() || Boolean(demoLaunchKind)) {
+      return resolveMobileMotoristaPendencias({
+        motorista: null,
+        bundle: null,
+        unlinkedItems: [],
+        assignments: [],
+        inspections: [],
+      });
+    }
+    const cloud = getVistoriaCloudState();
+    return resolveMobileMotoristaPendencias({
+      motorista: motoristaLogadoMobile,
+      bundle: detalheServicoBundle,
+      unlinkedItems: unlinkedOccurrenceItems,
+      assignments: cloud.assignments,
+      inspections: cloud.inspections,
+      dataParaPtBr: filterDatePtBr || getCurrentDatePtBr(),
+    });
+  }, [
+    motoristaLogadoMobile,
+    detalheServicoBundle,
+    unlinkedOccurrenceItems,
+    filterDatePtBr,
+    vistoriaCloudTick,
+    demoLaunchKind,
+  ]);
 
   useEffect(() => {
     const onOpenLogin = (event: Event) => {
@@ -576,10 +616,6 @@ export function SaidasLayout() {
     const motoristaLogado = motoristaLogadoMobile.trim();
     let cancelled = false;
     let timer: number | null = null;
-    let vistoriaCloudTick = 0;
-    const unsubVistoria = subscribeVistoriaCloudStateChange(() => {
-      vistoriaCloudTick += 1;
-    });
 
     function driverMatchesDepartureField(field: string, motorista: string): boolean {
       const nk = normalizeDriverKey(motorista);
@@ -621,52 +657,56 @@ export function SaidasLayout() {
         }
       }
 
-      if (config.vistoriaPendenteEnabled && /^\d{2}:\d{2}$/.test(config.vistoriaPendenteTime)) {
-        const [hh, mm] = config.vistoriaPendenteTime.split(":").map(Number);
-        const shouldCheckNow = now.getHours() === hh && now.getMinutes() === mm;
-        if (shouldCheckNow) {
-          const marcados = listMotoristasComServicoOuRotinaNoDia(detalheServicoBundle, dayIso);
-          const hasServicoHoje = marcados.some(
-            (m) => m.servico && normalizeDriverKey(m.motorista) === normalizeDriverKey(motorista),
+      if (!isMobileDemoModeActive()) {
+        const cloud = getVistoriaCloudState();
+        const pend = resolveMobileMotoristaPendencias({
+          motorista,
+          bundle: detalheServicoBundle,
+          unlinkedItems: unlinkedOccurrenceItems,
+          assignments: cloud.assignments,
+          inspections: cloud.inspections,
+          now,
+          dataParaPtBr: getCurrentDatePtBr(),
+        });
+
+        if (pend.passagemPendente && shouldFirePendenciaNotification({
+          tipo: "passagem",
+          motorista,
+          dayIso,
+        })) {
+          notifyAlarm(
+            "Passagem de serviço pendente",
+            pend.passagemMensagem || `${motorista}: há pendência de passagem/recebimento.`,
+            config.beforeDepartureSound,
           );
-          if (hasServicoHoje) {
-            const cloud = getVistoriaCloudState();
-            const map = new Map<string, string[]>();
-            for (const a of cloud.assignments) {
-              const key = normalizeDriverKey(a.motorista);
-              if (!key) continue;
-              if (!map.has(key)) map.set(key, []);
-              map.get(key)!.push(a.viatura);
-            }
-            const viaturasEsperadas = resolveViaturasParaMotoristaEscalaNoDia(
-              motorista,
-              map,
-              detalheServicoBundle?.servicoSubstituicoesByDay?.[dayIso],
+        }
+
+        const vistoriaAlarmTime =
+          typeof config.vistoriaPendenteTime === "string" && /^\d{2}:\d{2}$/.test(config.vistoriaPendenteTime)
+            ? config.vistoriaPendenteTime
+            : `${String(VISTORIA_PENDENCIA_HORA).padStart(2, "0")}:${String(VISTORIA_PENDENCIA_MINUTO).padStart(2, "0")}`;
+        const [hh, mm] = vistoriaAlarmTime.split(":").map(Number);
+        const afterDeadline =
+          now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm);
+        const atExactMinute = now.getHours() === hh && now.getMinutes() === mm;
+        const shouldNotifyVistoria =
+          (config.vistoriaPendenteEnabled !== false) &&
+          pend.vistoriaPendente &&
+          (atExactMinute || afterDeadline);
+
+        if (
+          shouldNotifyVistoria &&
+          shouldFirePendenciaNotification({ tipo: "vistoria", motorista, dayIso })
+        ) {
+          const fireKey = `vis:${dayIso}:${normalizeDriverKey(motorista)}`;
+          if (alarmesStateRef.current.lastVistoriaKey !== fireKey) {
+            alarmesStateRef.current.lastVistoriaKey = fireKey;
+            notifyAlarm(
+              "Vistoria pendente",
+              pend.vistoriaMensagem ||
+                `${motorista}: viatura(s) ainda pendente(s) após as ${vistoriaAlarmTime}.`,
+              config.vistoriaPendenteSound,
             );
-            if (viaturasEsperadas.length > 0) {
-              const vistoriadas = viaturasEsperadas.filter((v) =>
-                cloud.inspections.some(
-                  (i) =>
-                    i.inspectionDate === dayIso &&
-                    nomesMotoristaVistoriaEquivalentes(i.motorista, motorista) &&
-                    i.viatura.trim() === v.trim(),
-                ),
-              );
-              const pendentes = viaturasEsperadas.filter(
-                (v) => !vistoriadas.some((ok) => ok.trim() === v.trim()),
-              );
-              if (pendentes.length > 0) {
-                const fireKey = `vis:${dayIso}:${motorista}:${vistoriaCloudTick}`;
-                if (alarmesStateRef.current.lastVistoriaKey !== fireKey) {
-                  alarmesStateRef.current.lastVistoriaKey = fireKey;
-                  notifyAlarm(
-                    "Alarme de vistoria pendente",
-                    `${motorista}: viatura(s) ainda pendente(s): ${pendentes.join(", ")}.`,
-                    config.vistoriaPendenteSound,
-                  );
-                }
-              }
-            }
           }
         }
       }
@@ -678,9 +718,14 @@ export function SaidasLayout() {
     return () => {
       cancelled = true;
       if (timer) window.clearTimeout(timer);
-      unsubVistoria();
     };
-  }, [motoristaLogadoMobile, departures, notifyAlarm, detalheServicoBundle]);
+  }, [
+    motoristaLogadoMobile,
+    departures,
+    notifyAlarm,
+    detalheServicoBundle,
+    unlinkedOccurrenceItems,
+  ]);
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 max-w-full flex-col overflow-x-hidden bg-[hsl(var(--background))]">
@@ -926,6 +971,8 @@ export function SaidasLayout() {
             setDemoLaunchKind(kind);
           }}
           demoHighlightKind={demoLaunchKind}
+          pulsePassagemPendente={motoristaPendencias.passagemPendente}
+          pulseVistoriaPendente={motoristaPendencias.vistoriaPendente}
           onLogout={handleLogoutMotoristaMobile}
           onDetalheServico={() => setDetalheServicoOpen(true)}
           onVistoria={() => {

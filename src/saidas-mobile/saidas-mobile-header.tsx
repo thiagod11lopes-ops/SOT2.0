@@ -27,6 +27,10 @@ type Props = {
   onDemoLaunch?: (kind: MobileDemoExampleKind) => void;
   /** Tipo activo para animação laranja no chip correspondente. */
   demoHighlightKind?: MobileDemoExampleKind | null;
+  /** Fora do modo exemplo: piscar Passagem por pendência real. */
+  pulsePassagemPendente?: boolean;
+  /** Fora do modo exemplo: piscar Vistoria por pendência real (após 15h). */
+  pulseVistoriaPendente?: boolean;
   onLogout: () => void;
   onDetalheServico: () => void;
   onVistoria: () => void;
@@ -45,6 +49,8 @@ export function SaidasMobileHeader({
   showDemoExamples = false,
   onDemoLaunch,
   demoHighlightKind = null,
+  pulsePassagemPendente = false,
+  pulseVistoriaPendente = false,
   onLogout,
   onDetalheServico,
   onVistoria,
@@ -61,6 +67,12 @@ export function SaidasMobileHeader({
     Boolean(operarComoOptions && operarComoOptions.length > 0 && onOperarComoChange);
   const ativo = motoristaLogado?.trim() || "";
   const highlight = demoHighlightKind ?? demoKind;
+  const pulsePassagem =
+    Boolean(highlight === "passagem" || highlight === "recebimento") ||
+    (pulsePassagemPendente && !demoActive);
+  const pulseVistoria =
+    highlight === "vistoria" || (pulseVistoriaPendente && !demoActive);
+  const pulseOcorrencias = highlight === "ocorrencia_vtr";
 
   useEffect(() => {
     const sync = () => {
@@ -178,7 +190,7 @@ export function SaidasMobileHeader({
             onClick={onVistoria}
             className={cn(
               "saidas-mobile-header-chip saidas-mobile-header-chip--vistoria",
-              highlight === "vistoria" && "saidas-mobile-header-chip--demo-pulse",
+              pulseVistoria && "saidas-mobile-header-chip--demo-pulse",
             )}
           >
             Vistoria
@@ -188,7 +200,7 @@ export function SaidasMobileHeader({
             onClick={onOcorrencias}
             className={cn(
               "saidas-mobile-header-chip saidas-mobile-header-chip--ocorrencias",
-              highlight === "ocorrencia_vtr" && "saidas-mobile-header-chip--demo-pulse",
+              pulseOcorrencias && "saidas-mobile-header-chip--demo-pulse",
             )}
           >
             Ocorrências com VTR
@@ -200,8 +212,7 @@ export function SaidasMobileHeader({
             onClick={onPassagemServico}
             className={cn(
               "saidas-mobile-header-chip saidas-mobile-header-chip--passagem",
-              (highlight === "passagem" || highlight === "recebimento") &&
-                "saidas-mobile-header-chip--demo-pulse",
+              pulsePassagem && "saidas-mobile-header-chip--demo-pulse",
             )}
           >
             Passagem de serviço
