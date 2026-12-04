@@ -3,7 +3,7 @@
  * Mantém uma imagem por acto — só comprime, não deduplica.
  */
 
-/** Largura máxima suficiente para PDF (~22 mm) e UI mobile. */
+/** Largura máxima suficiente para PDF (~22 mm) e UI mobile. */
 const MAX_W = 640;
 /** Altura máxima (pad + faixa do nome). */
 const MAX_H = 320;

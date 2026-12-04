@@ -167,7 +167,7 @@ export function mergeUnlinkedOccurrencesDocs(
 
 /**
  * Move PNGs embutidos para docs Firestore separados e deixa só referências no doc principal.
- * Necessário: o doc `ocorrenciasDesvinculadas` já ultrapassava o limite de 1 MB.
+ * Necessário: o doc `ocorrenciasDesvinculadas` já ultrapassava o limite de 1 MB.
  * Reutiliza upload quando a mesma data URL aparece em várias passagens (ex.: 1 recebimento → N itens).
  */
 export async function externalizeInlineRubricasInUnlinkedDoc(

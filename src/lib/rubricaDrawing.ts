@@ -27,7 +27,7 @@ export function parseVistoriaRubricaRef(
   return { kind: kindRaw, inspectionId };
 }
 
-/** Rubricas de passagem/recebimento fora do documento principal (evita limite 1 MB do Firestore). */
+/** Rubricas de passagem/recebimento fora do documento principal (evita limite 1 MB do Firestore). */
 const PASSAGEM_RUBRICA_REF_PREFIX = "passagem_rubrica_ref:v1:";
 
 export function buildPassagemRubricaRef(storageId: string): string {
