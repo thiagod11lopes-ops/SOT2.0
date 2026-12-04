@@ -53,7 +53,7 @@ type UnlinkedOccurrencesContextValue = {
     placa?: string;
     checklistKey?: string;
     vistoriaInspectionId?: string;
-  }) => string | undefined;
+  }) => Promise<string | undefined>;
   /**
    * Substitui passagens de serviço do dia: remove os ids indicados e grava a nova
    * ocorrência numa única atualização (evita corrida na nuvem).
@@ -67,24 +67,24 @@ type UnlinkedOccurrencesContextValue = {
       rubrica?: string;
       motorista?: string;
     },
-  ) => void;
+  ) => Promise<void>;
   /** Acrescenta/atualiza a rubrica de recebimento de um motorista numa passagem existente. */
   addRecebimentoRubricaAPassagem: (args: {
     passagemId: string;
     motorista: string;
     rubrica: string;
     observacao?: string;
-  }) => void;
+  }) => Promise<void>;
   /**
    * Acrescenta a mesma rubrica de recebimento a várias passagens numa única gravação
-   * (evita corridas e escritas parciais na nuvem).
+   * (evita corridas e escritas parciais na nuvem). Resolve quando a nuvem confirma (ou falha).
    */
   addRecebimentoRubricaAPassagens: (args: {
     passagemIds: readonly string[];
     motorista: string;
     rubrica: string;
     observacao?: string;
-  }) => void;
+  }) => Promise<void>;
   /** Remove ocorrências/passagens pelos ids (ex.: limpar dados de exemplo). */
   removeUnlinkedOccurrencesByIds: (ids: readonly string[]) => void;
   /** Remove a rubrica de recebimento de um motorista numa passagem. */
@@ -93,7 +93,20 @@ type UnlinkedOccurrencesContextValue = {
 };
 
 const UnlinkedOccurrencesContext = createContext<UnlinkedOccurrencesContextValue | null>(null);
-const SUPPRESS_REMOTE_MS = 8000;
+/** Janela mínima a ignorar snapshots remotos após mutação local. */
+const SUPPRESS_REMOTE_MS = 12_000;
+/** Enquanto há escrita em curso, prolonga o suppress para não perder o recebimento. */
+const SUPPRESS_WHILE_WRITING_MS = 20_000;
+
+type PersistWaiter = {
+  resolve: () => void;
+  reject: (err: unknown) => void;
+};
+
+type PersistJob = {
+  next: UnlinkedOccurrencesDoc;
+  base: UnlinkedOccurrencesDoc;
+};
 
 function isLikelyDocumentSizeError(error: unknown): boolean {
   const code = error && typeof error === "object" && "code" in error ? String((error as { code?: string }).code) : "";
@@ -115,12 +128,15 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
   const applyingRemoteRef = useRef(false);
   const suppressRemoteUntilRef = useRef(0);
   const docRef = useRef<UnlinkedOccurrencesDoc>({ items: [] });
-  const persistGenerationRef = useRef(0);
+  const persistQueueRef = useRef<PersistJob | null>(null);
+  const persistInFlightRef = useRef(false);
+  const persistWaitersRef = useRef<PersistWaiter[]>([]);
   const { firebaseOnlyEnabled } = useSyncPreference();
   const useCloud = isFirebaseConfigured() && firebaseOnlyEnabled;
 
-  const bumpLocalMutation = useCallback(() => {
-    suppressRemoteUntilRef.current = Date.now() + SUPPRESS_REMOTE_MS;
+  const bumpLocalMutation = useCallback((ms: number = SUPPRESS_REMOTE_MS) => {
+    const until = Date.now() + ms;
+    if (until > suppressRemoteUntilRef.current) suppressRemoteUntilRef.current = until;
   }, []);
 
   const persistLocal = useCallback((next: UnlinkedOccurrencesDoc) => {
@@ -128,36 +144,54 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
     void saveUnlinkedOccurrencesToIdb(next);
   }, []);
 
-  const persistCloud = useCallback(
-    (next: UnlinkedOccurrencesDoc, baseSnapshot: UnlinkedOccurrencesDoc) => {
-      if (!useCloud) return;
-      const generation = ++persistGenerationRef.current;
-      void (async () => {
+  const resolvePersistWaiters = useCallback((err?: unknown) => {
+    const waiters = persistWaitersRef.current;
+    persistWaitersRef.current = [];
+    for (const w of waiters) {
+      if (err !== undefined) w.reject(err);
+      else w.resolve();
+    }
+  }, []);
+
+  const flushPersistCloud = useCallback(async () => {
+    if (!useCloud || persistInFlightRef.current) return;
+    persistInFlightRef.current = true;
+    let lastError: unknown;
+    try {
+      while (persistQueueRef.current) {
+        const job = persistQueueRef.current;
+        persistQueueRef.current = null;
+        bumpLocalMutation(SUPPRESS_WHILE_WRITING_MS);
         try {
-          const slim = await externalizeInlineRubricasInUnlinkedDoc(next);
-          if (generation !== persistGenerationRef.current) return;
+          const slim = await externalizeInlineRubricasInUnlinkedDoc(job.next);
+          // Se chegou pedido mais recente durante o upload, descarta este write e faz o novo.
+          if (persistQueueRef.current) continue;
           const mergedRaw = await writeMergedSotStateDocWithRetry(
             SOT_STATE_DOC.ocorrenciasDesvinculadas,
-            baseSnapshot,
+            job.base,
             slim,
             (base, server, local) => mergeUnlinkedOccurrencesDocs(base, server, local),
           );
-          if (generation !== persistGenerationRef.current) return;
+          if (persistQueueRef.current) continue;
           const merged = normalizeUnlinkedOccurrencesDoc(mergedRaw);
           persistLocal(merged);
           applyingRemoteRef.current = true;
           setDoc(merged);
+          lastError = undefined;
         } catch (e) {
           console.error("[SOT] Erro ao gravar ocorrências/passagens na nuvem (merge):", e);
           try {
-            const slim = await externalizeInlineRubricasInUnlinkedDoc(next);
+            if (persistQueueRef.current) continue;
+            const slim = await externalizeInlineRubricasInUnlinkedDoc(job.next);
+            if (persistQueueRef.current) continue;
             await setSotStateDocWithRetry(SOT_STATE_DOC.ocorrenciasDesvinculadas, slim);
-            if (generation !== persistGenerationRef.current) return;
             persistLocal(slim);
             applyingRemoteRef.current = true;
             setDoc(slim);
+            lastError = undefined;
           } catch (fallbackErr) {
             console.error("[SOT] Fallback gravação ocorrências desvinculadas:", fallbackErr);
+            lastError = fallbackErr;
             const sizeHint = isLikelyDocumentSizeError(fallbackErr) || isLikelyDocumentSizeError(e);
             if (typeof window !== "undefined") {
               window.alert(
@@ -168,23 +202,55 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
             }
           }
         }
-      })();
+      }
+    } finally {
+      persistInFlightRef.current = false;
+      if (persistQueueRef.current) {
+        void flushPersistCloud();
+      } else if (lastError !== undefined) {
+        resolvePersistWaiters(lastError);
+      } else {
+        resolvePersistWaiters();
+      }
+    }
+  }, [bumpLocalMutation, persistLocal, resolvePersistWaiters, useCloud]);
+
+  const enqueuePersistCloud = useCallback(
+    (next: UnlinkedOccurrencesDoc, baseSnapshot: UnlinkedOccurrencesDoc) => {
+      if (!useCloud) return;
+      const prev = persistQueueRef.current;
+      // Coalesce: mantém o base da 1.ª mutação da cadeia e o next mais recente.
+      persistQueueRef.current = {
+        next,
+        base: prev?.base ?? baseSnapshot,
+      };
+      bumpLocalMutation(SUPPRESS_WHILE_WRITING_MS);
+      void flushPersistCloud();
     },
-    [persistLocal, useCloud],
+    [bumpLocalMutation, flushPersistCloud, useCloud],
   );
 
   const commitDoc = useCallback(
-    (updater: (prev: UnlinkedOccurrencesDoc) => UnlinkedOccurrencesDoc) => {
+    (updater: (prev: UnlinkedOccurrencesDoc) => UnlinkedOccurrencesDoc): Promise<void> => {
       bumpLocalMutation();
-      setDoc((prev) => {
-        const baseSnapshot = docRef.current;
-        const next = updater(prev);
-        persistLocal(next);
-        persistCloud(next, baseSnapshot);
-        return next;
+      return new Promise<void>((resolve, reject) => {
+        if (useCloud) {
+          persistWaitersRef.current.push({ resolve, reject });
+        }
+        setDoc((prev) => {
+          const baseSnapshot = docRef.current;
+          const next = updater(prev);
+          persistLocal(next);
+          if (useCloud) {
+            enqueuePersistCloud(next, baseSnapshot);
+          } else {
+            queueMicrotask(() => resolve());
+          }
+          return next;
+        });
       });
     },
-    [bumpLocalMutation, persistCloud, persistLocal],
+    [bumpLocalMutation, enqueuePersistCloud, persistLocal, useCloud],
   );
 
   useEffect(() => {
@@ -221,7 +287,7 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
             if (payload === null) {
               const local = docRef.current;
               if (local.items.length > 0) {
-                persistCloud(local, local);
+                enqueuePersistCloud(local, local);
               }
               setInitialLoadComplete(true);
               return;
@@ -237,7 +303,7 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
               JSON.stringify(merged) !== JSON.stringify(remote) ||
               docHasInlineRubricaPng(merged)
             ) {
-              persistCloud(merged, remote);
+              enqueuePersistCloud(merged, remote);
             }
           },
           (err) => {
@@ -255,10 +321,10 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       cancelled = true;
       unsub?.();
     };
-  }, [useCloud, idbReady, persistCloud, persistLocal]);
+  }, [useCloud, idbReady, enqueuePersistCloud, persistLocal]);
 
   const addUnlinkedOccurrence = useCallback(
-    (args: {
+    async (args: {
       dataSaida: string;
       tipo: DepartureType;
       texto: string;
@@ -267,7 +333,7 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       placa?: string;
       checklistKey?: string;
       vistoriaInspectionId?: string;
-    }) => {
+    }): Promise<string | undefined> => {
       const texto = args.texto.trim();
       const dataSaida = args.dataSaida.trim();
       const rubrica = (args.rubrica ?? "").trim();
@@ -290,14 +356,14 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
         createdAt: Date.now(),
       };
 
-      commitDoc((prev) => ({ items: [...prev.items, newUnlinkedItem] }));
+      await commitDoc((prev) => ({ items: [...prev.items, newUnlinkedItem] }));
       return newUnlinkedItem.id;
     },
     [commitDoc],
   );
 
   const replaceUnlinkedOccurrences = useCallback(
-    (
+    async (
       removeIds: readonly string[],
       add: {
         dataSaida: string;
@@ -306,14 +372,14 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
         rubrica?: string;
         motorista?: string;
       },
-    ) => {
+    ): Promise<void> => {
       const texto = add.texto.trim();
       const dataSaida = add.dataSaida.trim();
       if (!texto || !dataSaida) return;
       const idSet = new Set(removeIds.filter(Boolean));
       const rubrica = (add.rubrica ?? "").trim();
       const motorista = (add.motorista ?? "").trim();
-      commitDoc((prev) => {
+      await commitDoc((prev) => {
         const kept = idSet.size > 0 ? prev.items.filter((i) => !idSet.has(i.id)) : [...prev.items];
         return {
           items: [
@@ -335,12 +401,12 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
   );
 
   const addRecebimentoRubricaAPassagens = useCallback(
-    (args: {
+    async (args: {
       passagemIds: readonly string[];
       motorista: string;
       rubrica: string;
       observacao?: string;
-    }) => {
+    }): Promise<void> => {
       const ids = [...new Set(args.passagemIds.map((x) => x.trim()).filter(Boolean))];
       const motorista = args.motorista.trim();
       const rubrica = args.rubrica.trim();
@@ -348,7 +414,7 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       if (ids.length === 0 || !motorista || !rubrica) return;
       const idSet = new Set(ids);
       const motoristaKey = normalizeDriverKey(motorista) || motorista.toLowerCase();
-      commitDoc((prev) => {
+      await commitDoc((prev) => {
         const nextItems = prev.items.map((item) => {
           if (!idSet.has(item.id)) return item;
           const restantes = (item.rubricasRecebimento ?? []).filter(
@@ -374,8 +440,13 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
   );
 
   const addRecebimentoRubricaAPassagem = useCallback(
-    (args: { passagemId: string; motorista: string; rubrica: string; observacao?: string }) => {
-      addRecebimentoRubricaAPassagens({
+    async (args: {
+      passagemId: string;
+      motorista: string;
+      rubrica: string;
+      observacao?: string;
+    }): Promise<void> => {
+      await addRecebimentoRubricaAPassagens({
         passagemIds: [args.passagemId],
         motorista: args.motorista,
         rubrica: args.rubrica,
@@ -386,20 +457,20 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
   );
 
   const removeUnlinkedOccurrencesByIds = useCallback(
-    (ids: readonly string[]) => {
+    async (ids: readonly string[]) => {
       const idSet = new Set(ids.map((x) => x.trim()).filter(Boolean));
       if (idSet.size === 0) return;
-      commitDoc((prev) => ({ items: prev.items.filter((i) => !idSet.has(i.id)) }));
+      await commitDoc((prev) => ({ items: prev.items.filter((i) => !idSet.has(i.id)) }));
     },
     [commitDoc],
   );
 
   const removeRecebimentoRubricaDaPassagem = useCallback(
-    (args: { passagemId: string; motorista: string }) => {
+    async (args: { passagemId: string; motorista: string }) => {
       const passagemId = args.passagemId.trim();
       const motoristaKey = normalizeDriverKey(args.motorista) || args.motorista.trim().toLowerCase();
       if (!passagemId || !motoristaKey) return;
-      commitDoc((prev) => {
+      await commitDoc((prev) => {
         const nextItems = prev.items.map((item) => {
           if (item.id !== passagemId) return item;
           return {

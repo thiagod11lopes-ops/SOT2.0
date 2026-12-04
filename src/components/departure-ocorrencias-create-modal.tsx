@@ -165,7 +165,7 @@ export function DepartureOcorrenciasCreateModal({
         });
       }
 
-      const sourceId = addUnlinkedOccurrence({
+      const sourceId = await addUnlinkedOccurrence({
         dataSaida: data,
         tipo,
         texto: textoOcorrencia,

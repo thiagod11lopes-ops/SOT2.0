@@ -462,7 +462,9 @@ function keysMotoristasQueReceberam(
   for (const p of passagens) {
     for (const r of p.rubricasRecebimento ?? []) {
       const nome = (r.motorista ?? "").trim();
-      if (!nome || !(r.rubrica ?? "").trim()) continue;
+      const rubrica = (r.rubrica ?? "").trim();
+      // Aceita PNG embutido ou referência externa (passagem_rubrica_ref:…).
+      if (!nome || !rubrica) continue;
       keys.add(normalizeDriverKey(nome));
     }
   }

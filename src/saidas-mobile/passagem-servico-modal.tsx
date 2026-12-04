@@ -102,6 +102,7 @@ export function PassagemServicoModal({
     [],
   );
   const [observacaoRecebimento, setObservacaoRecebimento] = useState("");
+  const [gravandoRubrica, setGravandoRubrica] = useState(false);
   const rubricaPadRef = useRef<RubricaSignaturePadHandle>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -272,7 +273,8 @@ export function PassagemServicoModal({
     setRubricaOpen(true);
   }
 
-  function commitRubrica() {
+  async function commitRubrica() {
+    if (gravandoRubrica) return;
     const dataUrl = (rubricaPadRef.current?.getDataUrl() ?? "").trim();
     if (!dataUrl || !isRubricaImageDataUrl(dataUrl)) {
       window.alert("Desenhe a rubrica antes de confirmar.");
@@ -285,45 +287,53 @@ export function PassagemServicoModal({
       return;
     }
 
-    if (fluxo === "recebimento") {
-      if (passagensRecebimento.length === 0) return;
-      const obs = observacaoRecebimento.trim();
-      // Uma rubrica por cada passagem do plantão — gravação única na nuvem.
-      addRecebimentoRubricaAPassagens({
-        passagemIds: passagensRecebimento.map((p) => p.id),
-        motorista: motoristaNome,
-        rubrica: dataUrl,
-        observacao: obs || undefined,
-      });
-      if (obs) {
-        pushAviso({
-          description: obs,
-          source: "passagem_observacao_recebimento",
-          sourceId: passagensRecebimento[0]?.id,
+    setGravandoRubrica(true);
+    try {
+      if (fluxo === "recebimento") {
+        if (passagensRecebimento.length === 0) return;
+        const obs = observacaoRecebimento.trim();
+        // Uma rubrica por cada passagem do plantão — gravação única na nuvem.
+        await addRecebimentoRubricaAPassagens({
+          passagemIds: passagensRecebimento.map((p) => p.id),
+          motorista: motoristaNome,
+          rubrica: dataUrl,
+          observacao: obs || undefined,
         });
+        if (obs) {
+          pushAviso({
+            description: obs,
+            source: "passagem_observacao_recebimento",
+            sourceId: passagensRecebimento[0]?.id,
+          });
+        }
+        fechar();
+        return;
+      }
+
+      const payload = pendingPayload ?? buildPayload();
+      if (!payload) return;
+      const args = { ...payload, rubrica: dataUrl };
+      if (pendingReplaceIds.length > 0) {
+        await replaceUnlinkedOccurrences(pendingReplaceIds, args);
+      } else {
+        await addUnlinkedOccurrence(args);
+      }
+      if (modo === "com") {
+        const corpo = (passagemServicoCorpoTexto(payload.texto) || payload.texto.trim()).trim();
+        if (corpo) {
+          pushAviso({
+            description: corpo,
+            source: "passagem_com_ocorrencia",
+          });
+        }
       }
       fechar();
-      return;
+    } catch (e) {
+      // O provider já mostra alerta de falha na nuvem; mantém o modal aberto para nova tentativa.
+      console.error("[SOT] Gravar passagem/recebimento:", e);
+    } finally {
+      setGravandoRubrica(false);
     }
-
-    const payload = pendingPayload ?? buildPayload();
-    if (!payload) return;
-    const args = { ...payload, rubrica: dataUrl };
-    if (pendingReplaceIds.length > 0) {
-      replaceUnlinkedOccurrences(pendingReplaceIds, args);
-    } else {
-      addUnlinkedOccurrence(args);
-    }
-    if (modo === "com") {
-      const corpo = (passagemServicoCorpoTexto(payload.texto) || payload.texto.trim()).trim();
-      if (corpo) {
-        pushAviso({
-          description: corpo,
-          source: "passagem_com_ocorrencia",
-        });
-      }
-    }
-    fechar();
   }
 
   const datasOk = isCompleteDatePtBr(dataDe) && isCompleteDatePtBr(dataPara);
@@ -793,6 +803,7 @@ export function PassagemServicoModal({
               <Button
                 type="button"
                 className="min-h-11 rounded-xl font-medium text-black"
+                disabled={gravandoRubrica}
                 onClick={() => {
                   setRubricaOpen(false);
                   setPendingPayload(null);
@@ -801,8 +812,13 @@ export function PassagemServicoModal({
               >
                 Cancelar
               </Button>
-              <Button type="button" className="min-h-11 rounded-xl font-semibold text-black" onClick={commitRubrica}>
-                OK
+              <Button
+                type="button"
+                className="min-h-11 rounded-xl font-semibold text-black"
+                disabled={gravandoRubrica}
+                onClick={() => void commitRubrica()}
+              >
+                {gravandoRubrica ? "A gravar…" : "OK"}
               </Button>
             </div>
           </div>

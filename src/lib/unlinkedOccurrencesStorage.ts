@@ -168,16 +168,27 @@ export function mergeUnlinkedOccurrencesDocs(
 /**
  * Move PNGs embutidos para docs Firestore separados e deixa só referências no doc principal.
  * Necessário: o doc `ocorrenciasDesvinculadas` já ultrapassava o limite de 1 MB.
+ * Reutiliza upload quando a mesma data URL aparece em várias passagens (ex.: 1 recebimento → N itens).
  */
 export async function externalizeInlineRubricasInUnlinkedDoc(
   doc: UnlinkedOccurrencesDoc,
 ): Promise<UnlinkedOccurrencesDoc> {
+  /** dataUrl → ref já gravada nesta passagem de externalização. */
+  const uploadedByDataUrl = new Map<string, string>();
+
+  async function externalizeOne(storageId: string, dataUrl: string): Promise<string> {
+    const cached = uploadedByDataUrl.get(dataUrl);
+    if (cached) return cached;
+    const ref = (await savePassagemRubricaByStorageId({ storageId, dataUrl })) || dataUrl;
+    if (ref !== dataUrl) uploadedByDataUrl.set(dataUrl, ref);
+    return ref;
+  }
+
   const items: UnlinkedDepartureOccurrence[] = [];
   for (const item of doc.items) {
     let rubrica = (item.rubrica ?? "").trim();
     if (isRubricaImageDataUrl(rubrica)) {
-      const storageId = passagemRubricaStorageIdForPassagem(item.id);
-      rubrica = (await savePassagemRubricaByStorageId({ storageId, dataUrl: rubrica })) || rubrica;
+      rubrica = await externalizeOne(passagemRubricaStorageIdForPassagem(item.id), rubrica);
     }
 
     let rubricasRecebimento = item.rubricasRecebimento;
@@ -190,7 +201,7 @@ export async function externalizeInlineRubricasInUnlinkedDoc(
             dataSaidaPtBr: item.dataSaida,
             motorista: r.motorista,
           });
-          rr = (await savePassagemRubricaByStorageId({ storageId, dataUrl: rr })) || rr;
+          rr = await externalizeOne(storageId, rr);
         }
         nextRecv.push({ ...r, rubrica: rr });
       }
