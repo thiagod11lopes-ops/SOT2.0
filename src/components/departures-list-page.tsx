@@ -259,6 +259,7 @@ export function DeparturesListPage({
           motoristasServicoDoDia: motoristasQueSaem,
           rubricasPassamPorMotorista: passam,
           rubricasRecebemPorMotorista: recebem,
+          recebemSemPassagemKeys: rubricasMaps?.recebemSemPassagem,
         };
       }),
     );

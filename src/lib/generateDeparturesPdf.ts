@@ -454,6 +454,7 @@ function drawPassagemMotoristasTabelas(
   rubricasPassam: ReadonlyMap<string, string> | undefined,
   rubricasRecebem: ReadonlyMap<string, string> | undefined,
   resolveRubrica: (raw?: string) => string,
+  recebemSemPassagemKeys?: ReadonlySet<string>,
 ): number {
   const saem = normalizeNomesMotoristasPdf(motoristasQueSaem);
   const entram = normalizeNomesMotoristasPdf(motoristasQueEntram);
@@ -476,6 +477,7 @@ function drawPassagemMotoristasTabelas(
     title: string,
     nomes: string[],
     rubricasByKey: ReadonlyMap<string, string> | undefined,
+    ressalvaKeys?: ReadonlySet<string>,
   ) => {
     const cardH = headerH + rows * rowH + 1.5;
     doc.setFillColor(248, 249, 251);
@@ -512,6 +514,13 @@ function drawPassagemMotoristasTabelas(
       doc.setTextColor(20, 20, 20);
       const nomeLines = doc.splitTextToSize(nome, colW - (hasRubrica ? 28 : 24)) as string[];
       doc.text(nomeLines[0] ?? "—", x + 2.5, rowTop + (hasRubrica ? 3.4 : 2.8));
+      if (key && ressalvaKeys?.has(key)) {
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(4.8);
+        doc.setTextColor(194, 65, 12);
+        doc.text("Recebido sem passagem", x + 2.5, rowTop + (hasRubrica ? 6.4 : 5.4));
+        doc.setTextColor(20, 20, 20);
+      }
 
       const sigLeft = x + colW * 0.4;
       const sigRight = x + colW - 2.5;
@@ -536,7 +545,13 @@ function drawPassagemMotoristasTabelas(
   };
 
   const leftH = drawCard(leftX, "Passam o serviço", saem, rubricasPassam);
-  const rightH = drawCard(leftX + colW + gap, "Recebem o serviço", entram, rubricasRecebem);
+  const rightH = drawCard(
+    leftX + colW + gap,
+    "Recebem o serviço",
+    entram,
+    rubricasRecebem,
+    recebemSemPassagemKeys,
+  );
   doc.setTextColor(0, 0, 0);
   return y + Math.max(leftH, rightH) + 2;
 }
@@ -557,6 +572,8 @@ export interface DeparturesListPdfParams {
   rubricasPassamPorMotorista?: ReadonlyMap<string, string> | Record<string, string>;
   /** Rubricas digitais de quem recebeu (chave = normalizeDriverKey). */
   rubricasRecebemPorMotorista?: ReadonlyMap<string, string> | Record<string, string>;
+  /** Quem recebeu com a ressalva «serviço não passado» (chave = normalizeDriverKey). */
+  recebemSemPassagemKeys?: ReadonlySet<string>;
   /** @deprecated Preferir motoristasQueSaem. */
   motoristasServicoDoDia?: string[];
 }
@@ -908,6 +925,7 @@ export async function buildDeparturesListPdf(params: DeparturesListPdfParams): P
       rubricasPassam,
       rubricasRecebem,
       resolveRubricaEmbed,
+      params.recebemSemPassagemKeys,
     );
     lastPageSigTopY = y + PDF_SIGNATURE_AFTER_PASSAGEM_GAP_MM;
   }

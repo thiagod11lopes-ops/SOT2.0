@@ -7,6 +7,11 @@ export type PassagemRecebimentoRubrica = {
   createdAt: number;
   /** Observações registadas no recebimento (seguem na passagem do dia seguinte). */
   observacao?: string;
+  /**
+   * True quando o motorista recebeu o serviço com a ressalva de que a passagem
+   * do plantão anterior ainda não tinha sido registada por todos.
+   */
+  semPassagem?: boolean;
 };
 
 export type UnlinkedDepartureOccurrence = {

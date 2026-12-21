@@ -31,6 +31,7 @@ import type { UnlinkedDepartureOccurrence, UnlinkedOccurrencesDoc } from "../typ
 import { useSyncPreference } from "./sync-preference-context";
 import { isRubricaImageDataUrl } from "../lib/rubricaDrawing";
 import { normalizeDriverKey } from "../lib/vistoriaInspectionShared";
+import { isPassagemNaoPassadaTexto } from "../lib/passagemServico";
 
 function docHasInlineRubricaPng(d: UnlinkedOccurrencesDoc): boolean {
   return d.items.some(
@@ -84,6 +85,13 @@ type UnlinkedOccurrencesContextValue = {
     motorista: string;
     rubrica: string;
     observacao?: string;
+    /** Recebimento com a ressalva de que o serviço não foi passado (libera saídas de ambulância). */
+    semPassagem?: boolean;
+    /**
+     * Se não houver nenhuma passagem a que associar o recebimento (ninguém passou o serviço),
+     * cria uma passagem «Não passada» (sem motorista) neste dia «De» e anexa o recebimento a ela.
+     */
+    passagemNaoPassada?: { dataSaida: string; texto: string };
   }) => Promise<void>;
   /** Remove ocorrências/passagens pelos ids (ex.: limpar dados de exemplo). */
   removeUnlinkedOccurrencesByIds: (ids: readonly string[]) => void;
@@ -406,17 +414,49 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
       motorista: string;
       rubrica: string;
       observacao?: string;
+      semPassagem?: boolean;
+      passagemNaoPassada?: { dataSaida: string; texto: string };
     }): Promise<void> => {
       const ids = [...new Set(args.passagemIds.map((x) => x.trim()).filter(Boolean))];
       const motorista = args.motorista.trim();
       const rubrica = args.rubrica.trim();
       const observacao = (args.observacao ?? "").trim();
-      if (ids.length === 0 || !motorista || !rubrica) return;
+      const semPassagem = args.semPassagem === true;
+      const naoPassada = args.passagemNaoPassada;
+      if ((ids.length === 0 && !naoPassada) || !motorista || !rubrica) return;
       const idSet = new Set(ids);
       const motoristaKey = normalizeDriverKey(motorista) || motorista.toLowerCase();
       await commitDoc((prev) => {
-        const nextItems = prev.items.map((item) => {
-          if (!idSet.has(item.id)) return item;
+        let baseItems = prev.items;
+        const idsAlvo = new Set(idSet);
+        if (naoPassada && idsAlvo.size === 0) {
+          const dataSaida = naoPassada.dataSaida.trim();
+          const existente = baseItems.find(
+            (i) =>
+              i.tipo === "Ambulância" &&
+              i.dataSaida.trim() === dataSaida &&
+              isPassagemNaoPassadaTexto(i.texto),
+          );
+          if (existente) {
+            idsAlvo.add(existente.id);
+          } else {
+            const novoId = newUnlinkedOccurrenceId();
+            baseItems = [
+              ...baseItems,
+              {
+                id: novoId,
+                dataSaida,
+                tipo: "Ambulância",
+                texto: naoPassada.texto,
+                rubrica: "",
+                createdAt: Date.now(),
+              },
+            ];
+            idsAlvo.add(novoId);
+          }
+        }
+        const nextItems = baseItems.map((item) => {
+          if (!idsAlvo.has(item.id)) return item;
           const restantes = (item.rubricasRecebimento ?? []).filter(
             (r) => (normalizeDriverKey(r.motorista) || r.motorista.trim().toLowerCase()) !== motoristaKey,
           );
@@ -429,6 +469,7 @@ export function UnlinkedOccurrencesProvider({ children }: { children: ReactNode 
                 rubrica,
                 createdAt: Date.now(),
                 ...(observacao ? { observacao } : {}),
+                ...(semPassagem ? { semPassagem: true } : {}),
               },
             ],
           };

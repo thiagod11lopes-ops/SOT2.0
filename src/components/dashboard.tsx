@@ -180,12 +180,14 @@ function isoDateFromDate(date: Date): string {
 
 function passagemCheckStatusClass(status: PassagemChecklistPessoa["pStatus"]): string {
   if (status === "ok") return "is-done";
+  if (status === "ressalva") return "is-ressalva";
   if (status === "pendente") return "is-pending";
   return "is-na";
 }
 
 function passagemCheckStatusLabel(kind: "P" | "R", status: PassagemChecklistPessoa["pStatus"]): string {
   if (status === "ok") return kind === "P" ? "passagem confirmada" : "recebimento confirmado";
+  if (status === "ressalva") return "recebido com ressalva (serviço não passado)";
   if (status === "pendente") return kind === "P" ? "passagem pendente" : "recebimento pendente";
   return kind === "P" ? "passagem não se aplica" : "recebimento não se aplica";
 }
@@ -207,7 +209,9 @@ function PassagemChecklistNomes({
           p.motorista,
           p.rStatus === "ok"
             ? "Recebimento: sim"
-            : p.rStatus === "pendente"
+            : p.rStatus === "ressalva"
+              ? "Recebimento: com ressalva (serviço não passado)"
+              : p.rStatus === "pendente"
               ? "Recebimento: pendente"
               : "Recebimento: —",
           p.pStatus === "ok"

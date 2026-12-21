@@ -5,20 +5,19 @@ import {
   getCurrentDatePtBr,
   isCompleteDatePtBr,
   normalizeDatePtBrWithCaret,
-  ptBrToIsoDate,
 } from "../lib/dateFormat";
-import { listNomesMotoristasServicoNoDia } from "../lib/detalheServicoDayMarkers";
 import { loadActiveMobileMotorista } from "../lib/mobileMotoristaCredentials";
 import { usePassagemTextoPadrao } from "../context/passagem-texto-padrao-context";
 import { useNovaOcorrenciaAvisos } from "../context/nova-ocorrencia-avisos-context";
 import {
   formatBlocoObservacoesServico,
   formatTextosPassagensParaRecebimento,
+  buildPassagemNaoPassadaTexto,
   isPassagemServicoDiaCompleta,
+  listMotoristasPassagemPendente,
   listObservacoesRecebimentoDiaAnterior,
   listPassagensServicoDoDia,
   listPassagensServicoDoMotoristaNoDia,
-  mensagemBloqueioPassagemServicoPendente,
   mergeTextoPassagemComObservacoesAnteriores,
   motoristaJaConfirmouRecebimentoNoDia,
   passagemServicoCorpoTexto,
@@ -165,15 +164,8 @@ export function PassagemServicoModal({
       setFluxo("passagem");
       return;
     }
-    // Entrar: recebimento só se a passagem do dia De estiver completa.
-    // Usa itemsRef para não reiniciar o modal quando a nuvem atualiza `items`.
-    if (!isPassagemServicoDiaCompleta(bundle, itemsRef.current, de)) {
-      const isoDe = ptBrToIsoDate(de);
-      const plantao = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
-      window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
-      onOpenChange(false);
-      return;
-    }
+    // Entrar: recebimento sempre permitido; se a passagem estiver incompleta,
+    // o recebimento é registado com a ressalva «serviço não passado».
     setFluxo("recebimento");
   }, [open, bundle, motoristaNome, onOpenChange, passagemTextoPadrao, demoKind, defaultDatePtBr]);
 
@@ -187,6 +179,13 @@ export function PassagemServicoModal({
     if (demoKind === "recebimento") return;
     setPassagensRecebimento(passagensDoDiaDe);
   }, [open, fluxo, passagensDoDiaDe, demoKind]);
+
+  /** Motoristas do plantão anterior que ainda não passaram (recebimento com ressalva). */
+  const motoristasPassagemPendente =
+    fluxo === "recebimento" && demoKind !== "recebimento" && isCompleteDatePtBr(dataDe)
+      ? listMotoristasPassagemPendente(bundle, items, dataDe)
+      : [];
+  const passagemIncompleta = motoristasPassagemPendente.length > 0;
 
   if (!open) return null;
 
@@ -257,14 +256,8 @@ export function PassagemServicoModal({
   }
 
   function iniciarRecebimentoRubrica() {
-    if (passagensRecebimento.length === 0) return;
+    if (passagensRecebimento.length === 0 && !(passagemIncompleta && demoKind !== "recebimento")) return;
     if (demoKind !== "recebimento") {
-      if (!isPassagemServicoDiaCompleta(bundle, items, dataDe)) {
-        const isoDe = ptBrToIsoDate(dataDe);
-        const plantao = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
-        window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
-        return;
-      }
       if (motoristaJaConfirmouRecebimentoNoDia(items, dataDe, motoristaNome)) {
         window.alert("O recebimento desta passagem já foi confirmado por si.");
         return;
@@ -290,7 +283,9 @@ export function PassagemServicoModal({
     setGravandoRubrica(true);
     try {
       if (fluxo === "recebimento") {
-        if (passagensRecebimento.length === 0) return;
+        // Passagem incompleta no momento da gravação → recebimento com ressalva.
+        const semPassagem = !isPassagemServicoDiaCompleta(bundle, itemsRef.current, dataDe);
+        if (passagensRecebimento.length === 0 && !semPassagem) return;
         const obs = observacaoRecebimento.trim();
         // Uma rubrica por cada passagem do plantão — gravação única na nuvem.
         await addRecebimentoRubricaAPassagens({
@@ -298,6 +293,15 @@ export function PassagemServicoModal({
           motorista: motoristaNome,
           rubrica: dataUrl,
           observacao: obs || undefined,
+          ...(semPassagem
+            ? {
+                semPassagem: true,
+                passagemNaoPassada: {
+                  dataSaida: dataDe.trim(),
+                  texto: buildPassagemNaoPassadaTexto(dataDe, dataPara),
+                },
+              }
+            : {}),
         });
         if (obs) {
           pushAviso({
@@ -438,13 +442,6 @@ export function PassagemServicoModal({
               variant="outline"
               className="min-h-11 w-full rounded-xl font-semibold"
               onClick={() => {
-                if (!isPassagemServicoDiaCompleta(bundle, items, dataDe)) {
-                  const isoDe = ptBrToIsoDate(dataDe);
-                  const plantao =
-                    bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
-                  window.alert(mensagemBloqueioPassagemServicoPendente(plantao));
-                  return;
-                }
                 setEscolhaOpen(false);
                 setFluxo("recebimento");
               }}
@@ -652,7 +649,20 @@ export function PassagemServicoModal({
               <span className="font-mono text-[hsl(var(--foreground))]">{dataPara || "—"}</span>
             </p>
 
-            {passagensRecebimento.length === 0 ? (
+            {passagemIncompleta ? (
+              <div className="rounded-lg border border-orange-500/50 bg-orange-500/10 px-3 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))]">
+                <p className="font-semibold">Atenção: o serviço não foi passado.</p>
+                <p className="mt-1">
+                  A passagem do dia <span className="font-semibold">{dataDe || "indicado"}</span> ainda não foi
+                  registada por{" "}
+                  <span className="font-semibold">{motoristasPassagemPendente.join(", ")}</span>. Ao confirmar,
+                  recebe o serviço <span className="font-semibold">com a ressalva de que o serviço não foi
+                  passado</span>, e as saídas de ambulância ficam liberadas para si.
+                </p>
+              </div>
+            ) : null}
+
+            {passagensRecebimento.length === 0 && !passagemIncompleta ? (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-sm text-[hsl(var(--foreground))]">
                 Ainda não existe passagem de serviço registada para o dia{" "}
                 <span className="font-semibold">{dataDe || "indicado"}</span>. Aguarde o registo de quem sai de
@@ -660,20 +670,25 @@ export function PassagemServicoModal({
               </div>
             ) : (
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-[hsl(var(--foreground))]">
-                  {textosRecebimentoUnicos > 1 ? "Textos das passagens" : "Texto da passagem"}
-                </p>
-                <div className="max-h-[min(40vh,18rem)] overflow-y-auto rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-3 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))] whitespace-pre-wrap">
-                  {textoRecebimento || "—"}
-                </div>
+                {passagensRecebimento.length > 0 ? (
+                  <>
+                    <p className="text-sm font-semibold text-[hsl(var(--foreground))]">
+                      {textosRecebimentoUnicos > 1 ? "Textos das passagens" : "Texto da passagem"}
+                    </p>
+                    <div className="max-h-[min(40vh,18rem)] overflow-y-auto rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-3 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))] whitespace-pre-wrap">
+                      {textoRecebimento || "—"}
+                    </div>
+                  </>
+                ) : null}
                 {jaRecebeu ? (
                   <p className="text-xs font-medium text-emerald-700">
                     Recebimento já confirmado com a sua rubrica.
                   </p>
                 ) : (
                   <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                    Ao confirmar, declara ter lido o conteúdo acima e assume o recebimento do serviço nas
-                    condições descritas, apondo a sua rubrica.
+                    {passagemIncompleta
+                      ? "Ao confirmar, assume o recebimento do serviço na situação em que se encontra (não passado), apondo a sua rubrica."
+                      : "Ao confirmar, declara ter lido o conteúdo acima e assume o recebimento do serviço nas condições descritas, apondo a sua rubrica."}
                   </p>
                 )}
 
@@ -705,10 +720,10 @@ export function PassagemServicoModal({
             <Button
               type="button"
               className="flex-1"
-              disabled={passagensRecebimento.length === 0 || jaRecebeu}
+              disabled={(passagensRecebimento.length === 0 && !passagemIncompleta) || jaRecebeu}
               onClick={iniciarRecebimentoRubrica}
             >
-              Confirmar recebimento
+              {passagemIncompleta ? "Receber com ressalva" : "Confirmar recebimento"}
             </Button>
           </div>
         </div>

@@ -33,6 +33,7 @@ function normalizeRubricasRecebimento(raw: unknown): PassagemRecebimentoRubrica[
       rubrica,
       createdAt: typeof o.createdAt === "number" && Number.isFinite(o.createdAt) ? o.createdAt : Date.now(),
       ...(observacao ? { observacao } : {}),
+      ...(o.semPassagem === true ? { semPassagem: true } : {}),
     });
   }
   return out.length > 0 ? out : undefined;

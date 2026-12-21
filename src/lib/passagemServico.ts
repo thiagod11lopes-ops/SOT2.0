@@ -28,6 +28,22 @@ function addDaysIso(iso: string, delta: number): string {
 /** Prefixo gravado no texto da ocorrência desvinculada de passagem de serviço. */
 export const PASSAGEM_SERVICO_TEXTO_PREFIX = "[Passagem de serviço";
 
+/** Prefixo da passagem «Não passada» (criada quando se recebe o serviço sem ninguém ter passado). */
+const PASSAGEM_NAO_PASSADA_PREFIX = "[Passagem de serviço — Não passada";
+
+export function isPassagemNaoPassadaTexto(texto: string): boolean {
+  return texto.trim().startsWith(PASSAGEM_NAO_PASSADA_PREFIX);
+}
+
+/** Texto da passagem «Não passada» (sem motorista; não conta como passagem de ninguém). */
+export function buildPassagemNaoPassadaTexto(dataDePtBr: string, dataParaPtBr: string): string {
+  return (
+    `${PASSAGEM_NAO_PASSADA_PREFIX} — ${dataDePtBr.trim()} → ${dataParaPtBr.trim()}]\n` +
+    "O serviço não foi passado pelo(s) motorista(s) do plantão anterior. " +
+    "O recebimento foi registado com a ressalva de que o serviço não foi passado."
+  );
+}
+
 export const PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO =
   "Passo o serviço sem anormalidades e sem ocorrências a registrar. O celular de serviço encontra-se operacional, com carga adequada e apto ao emprego. As viaturas sob minha responsabilidade foram vistoriadas e permanecem em condições de emprego, conforme a escala e as determinações vigentes.";
 
@@ -216,6 +232,36 @@ export function motoristaJaConfirmouRecebimento(
 }
 
 /** True se o motorista já confirmou recebimento em alguma passagem do dia De. */
+/** True se o motorista recebeu o serviço do dia De com a ressalva «serviço não passado». */
+export function motoristaRecebeuComRessalvaNoDia(
+  items: readonly UnlinkedDepartureOccurrence[],
+  dataDePtBr: string,
+  motoristaNome: string,
+): boolean {
+  const key = normalizeDriverKey(motoristaNome);
+  if (!key) return false;
+  return listPassagensServicoDoDia(items, dataDePtBr).some((p) =>
+    (p.rubricasRecebimento ?? []).some(
+      (r) => r.semPassagem === true && normalizeDriverKey(r.motorista) === key,
+    ),
+  );
+}
+
+/** Motoristas com «S» no dia De que ainda não registaram a passagem. */
+export function listMotoristasPassagemPendente(
+  bundle: DetalheServicoBundle | null | undefined,
+  unlinkedItems: readonly UnlinkedDepartureOccurrence[],
+  dataDePtBr: string,
+): string[] {
+  const de = normalizeLegacyDateToPtBr(dataDePtBr.trim());
+  if (!de) return [];
+  const isoDe = ptBrToIsoDate(de);
+  const saemNomes = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
+  if (saemNomes.length === 0) return [];
+  const { keys: passouKeys } = keysMotoristasQuePassaram(listPassagensServicoDoDia(unlinkedItems, de));
+  return saemNomes.filter((n) => !passouKeys.has(normalizeDriverKey(n)));
+}
+
 export function motoristaJaConfirmouRecebimentoNoDia(
   items: readonly UnlinkedDepartureOccurrence[],
   dataSaidaPtBr: string,
@@ -246,9 +292,15 @@ function formatListaNomesPt(nomes: readonly string[]): string {
 export function mapRubricasPassagemRecebimentoDoDia(
   items: readonly UnlinkedDepartureOccurrence[],
   dataDePtBr: string,
-): { passam: Map<string, string>; recebem: Map<string, string> } {
+): {
+  passam: Map<string, string>;
+  recebem: Map<string, string>;
+  /** Chaves de quem recebeu com a ressalva «serviço não passado». */
+  recebemSemPassagem: Set<string>;
+} {
   const passam = new Map<string, string>();
   const recebem = new Map<string, string>();
+  const recebemSemPassagem = new Set<string>();
   for (const p of listPassagensServicoDoDia(items, dataDePtBr)) {
     const quemPassou = normalizeDriverKey(p.motorista ?? "");
     const rubPassou = (p.rubrica ?? "").trim();
@@ -257,9 +309,10 @@ export function mapRubricasPassagemRecebimentoDoDia(
       const quemRecebeu = normalizeDriverKey(r.motorista);
       const rubRecebeu = (r.rubrica ?? "").trim();
       if (quemRecebeu && rubRecebeu) recebem.set(quemRecebeu, rubRecebeu);
+      if (quemRecebeu && r.semPassagem === true) recebemSemPassagem.add(quemRecebeu);
     }
   }
-  return { passam, recebem };
+  return { passam, recebem, recebemSemPassagem };
 }
 
 export function formatTextosPassagensParaRecebimento(
@@ -294,12 +347,14 @@ export function mensagemBloqueioPassagemServicoPendente(
   if (lista) {
     return (
       `Sistema bloqueado. A passagem de serviço do plantão anterior ainda não foi registada por ${lista}. ` +
-      `Entre em contacto com o(s) motorista(s) responsável(eis) para concluir a passagem e liberar o acesso aos registos.`
+      `Entre em contacto com o(s) motorista(s) responsável(eis) para concluir a passagem ou, se for o motorista que entra, ` +
+      `receba o serviço com ressalva (opção de passagem/recebimento de serviço) para liberar o acesso aos registos.`
     );
   }
   return (
     "Sistema bloqueado. A passagem de serviço do plantão anterior ainda não foi registada. " +
-    "Entre em contacto com o(s) motorista(s) responsável(eis) pela saída do dia anterior para concluir a passagem e liberar o acesso aos registos."
+    "Entre em contacto com o(s) motorista(s) responsável(eis) pela saída do dia anterior para concluir a passagem ou, " +
+    "se for o motorista que entra, receba o serviço com ressalva (opção de passagem/recebimento de serviço) para liberar o acesso aos registos."
   );
 }
 
@@ -322,12 +377,7 @@ export function isPassagemServicoDiaCompleta(
 ): boolean {
   const de = normalizeLegacyDateToPtBr(dataDePtBr.trim());
   if (!de) return true;
-  const isoDe = ptBrToIsoDate(de);
-  const saemNomes = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
-  if (saemNomes.length === 0) return true;
-  const passagens = listPassagensServicoDoDia(unlinkedItems, de);
-  const { keys: passouKeys } = keysMotoristasQuePassaram(passagens);
-  return saemNomes.every((n) => passouKeys.has(normalizeDriverKey(n)));
+  return listMotoristasPassagemPendente(bundle, unlinkedItems, de).length === 0;
 }
 
 /**
@@ -366,7 +416,7 @@ export function isBloqueioEdicaoSaidasPorPassagemAtivo(dataParaPtBr: string): bo
 export function resolveBloqueioRegistroPorPassagemPendente(
   bundle: DetalheServicoBundle | null | undefined,
   unlinkedItems: readonly UnlinkedDepartureOccurrence[],
-  _motoristaNome: string,
+  motoristaNome: string,
   dataParaPtBr: string = getCurrentDatePtBr(),
 ): BloqueioPassagemRegistro {
   const livre: BloqueioPassagemRegistro = {
@@ -380,6 +430,8 @@ export function resolveBloqueioRegistroPorPassagemPendente(
 
   const de = addDaysPtBr(para, -1);
   if (isPassagemServicoDiaCompleta(bundle, unlinkedItems, de)) return livre;
+  // Recebeu o serviço com ressalva (serviço não passado): fica liberado.
+  if (motoristaRecebeuComRessalvaNoDia(unlinkedItems, de, motoristaNome)) return livre;
 
   const isoDe = ptBrToIsoDate(de);
   const motoristasPlantaoAnterior = bundle && isoDe ? listNomesMotoristasServicoNoDia(bundle, isoDe) : [];
@@ -408,8 +460,11 @@ export function alertIfRegistroBloqueadoPorPassagemPendente(
   return true;
 }
 
-/** Visual do selo P/R na home: ok=verde, pendente=vermelho, na=branco. */
-export type PassagemCheckVisual = "ok" | "pendente" | "na";
+/**
+ * Visual do selo P/R na home: ok=verde, pendente=vermelho, na=branco,
+ * ressalva=laranja (recebeu o serviço sem que tivesse sido passado).
+ */
+export type PassagemCheckVisual = "ok" | "pendente" | "na" | "ressalva";
 
 export type PassagemChecklistPessoa = {
   motorista: string;
@@ -457,18 +512,21 @@ function keysMotoristasQuePassaram(
 
 function keysMotoristasQueReceberam(
   passagens: readonly UnlinkedDepartureOccurrence[],
-): Set<string> {
+): { keys: Set<string>; comRessalva: Set<string> } {
   const keys = new Set<string>();
+  const comRessalva = new Set<string>();
   for (const p of passagens) {
     for (const r of p.rubricasRecebimento ?? []) {
       const nome = (r.motorista ?? "").trim();
       const rubrica = (r.rubrica ?? "").trim();
       // Aceita PNG embutido ou referência externa (passagem_rubrica_ref:…).
       if (!nome || !rubrica) continue;
-      keys.add(normalizeDriverKey(nome));
+      const key = normalizeDriverKey(nome);
+      keys.add(key);
+      if (r.semPassagem === true) comRessalva.add(key);
     }
   }
-  return keys;
+  return { keys, comRessalva };
 }
 
 function situacaoPassagemDia(
@@ -528,7 +586,7 @@ export function buildResumoPassagensUltimosDias(
     const vigente = isPassagemChecklistVigente(isoDe);
     const passagens = vigente ? listPassagensServicoDoDia(unlinkedItems, ptDe) : [];
     const { keys: passouKeys } = keysMotoristasQuePassaram(passagens);
-    const recebeuKeys = keysMotoristasQueReceberam(passagens);
+    const { keys: recebeuKeys, comRessalva: ressalvaKeys } = keysMotoristasQueReceberam(passagens);
     /**
      * «P» só para quem sai (dia De); «R» só para quem entra (dia Para).
      * O outro selo fica «na» (fundo branco). Pendente = vermelho; ok = verde.
@@ -549,13 +607,15 @@ export function buildResumoPassagensUltimosDias(
     const passagemCompleta = saem.length === 0 ? true : saem.every((p) => p.passou);
     const entram: PassagemChecklistPessoa[] = entramNomes.map((motorista) => {
       const key = normalizeDriverKey(motorista);
-      const recebeu = vigente && passagemCompleta && recebeuKeys.has(key);
+      const comRessalva = vigente && ressalvaKeys.has(key);
+      // Recebimento só conta com passagem completa, ou com a ressalva «serviço não passado».
+      const recebeu = vigente && recebeuKeys.has(key) && (passagemCompleta || comRessalva);
       return {
         motorista,
         passou: false,
         recebeu,
         pStatus: "na",
-        rStatus: recebeu ? "ok" : "pendente",
+        rStatus: recebeu ? (comRessalva ? "ressalva" : "ok") : "pendente",
       };
     });
     const { situacao, situacaoLabel } = situacaoPassagemDia(saem, entram);
