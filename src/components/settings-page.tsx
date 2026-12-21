@@ -1329,7 +1329,7 @@ export function SettingsPage() {
                   </h4>
                   <p className="text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
                     Texto usado no mobile quando o motorista escolhe{" "}
-                    <strong>passagem sem ocorrência</strong>. Pode editar e guardar; o valor sincroniza com a
+                    <strong>passagem sem alterações</strong>. Pode editar e guardar; o valor sincroniza com a
                     nuvem quando o modo Firebase estiver ativo.
                   </p>
                   <div className="flex max-w-3xl flex-col gap-2">
@@ -1337,7 +1337,7 @@ export function SettingsPage() {
                       className="text-sm font-medium text-[hsl(var(--foreground))]"
                       htmlFor="passagem-texto-padrao"
                     >
-                      Texto padrão (sem ocorrência)
+                      Texto padrão (sem alterações)
                     </label>
                     <textarea
                       id="passagem-texto-padrao"

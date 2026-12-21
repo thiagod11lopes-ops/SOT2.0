@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDepartures } from "../context/departures-context";
+import {
+  PASSAGEM_TEXTO_PADRAO_DEFAULT,
+  usePassagemTextoPadrao,
+} from "../context/passagem-texto-padrao-context";
 import { useDetalheServico } from "../context/detalhe-servico-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import { downloadRelatorioServicoPdf } from "../lib/generateRelatorioServicoPdf";
@@ -77,6 +81,7 @@ export function SettingsRelatorioServico() {
   const { bundle } = useDetalheServico();
   const { items: unlinkedItems } = useUnlinkedOccurrences();
   const { departures } = useDepartures();
+  const { textoPadrao: passagemTextoPadrao } = usePassagemTextoPadrao();
   const [vistoriaTick, setVistoriaTick] = useState(0);
   const [modo, setModo] = useState<Modo>("periodo");
   const [inicioIso, setInicioIso] = useState(() => `${currentMonth()}-01`);
@@ -122,6 +127,7 @@ export function SettingsRelatorioServico() {
       departures,
       assignments: vistoriaSnapshot.assignments,
       inspections: vistoriaSnapshot.inspections,
+      textosPadraoPassagem: [passagemTextoPadrao, PASSAGEM_TEXTO_PADRAO_DEFAULT],
     });
     if (!resultado) {
       window.alert(`Período inválido (máximo de ${RELATORIO_SERVICO_MAX_DIAS} dias).`);

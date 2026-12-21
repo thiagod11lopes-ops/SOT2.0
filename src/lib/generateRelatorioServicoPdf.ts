@@ -93,7 +93,7 @@ export function buildRelatorioServicoPdf(dados: RelatorioServicoDados): { doc: j
     ["Indicador", "Quantidade"],
     [
       ["Passagens de serviço registadas", String(t.passagensRegistadas)],
-      ["Passagens com alterações / ocorrência", String(t.alteracoes)],
+      ["Passagens com alterações", String(t.alteracoes)],
       ["Ocorrências registadas (saídas e avulsas)", String(t.ocorrencias)],
       ["Serviço não passado (motoristas «S» sem passagem)", String(t.naoPassou)],
       ["Serviço não recebido (motoristas «S» sem recebimento)", String(t.naoRecebeu)],
@@ -123,7 +123,7 @@ export function buildRelatorioServicoPdf(dados: RelatorioServicoDados): { doc: j
 
   sectionTitle(
     "Passagens de serviço com alterações",
-    "Passagens registadas como «Com ocorrência» (a partir de 01/12/2026).",
+    "Alterações registadas na passagem de serviço (a partir de 01/12/2026).",
   );
   if (dados.alteracoes.length === 0) {
     emptyNote("Nenhuma passagem com alterações no período.");

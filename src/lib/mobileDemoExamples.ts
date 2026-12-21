@@ -113,7 +113,7 @@ export function buildDemoPassagemVirtual(args: {
 }): UnlinkedDepartureOccurrence {
   const passa = args.motoristaQuePassa.trim() || "Colega de plantão (demo)";
   const texto =
-    `[Passagem de serviço — Sem ocorrência — ${args.dataDe} → ${args.dataPara}]\n` +
+    `[Passagem de serviço — Sem alterações — ${args.dataDe} → ${args.dataPara}]\n` +
     `${PASSAGEM_SERVICO_SEM_OCORRENCIA_TEXTO}\n\n` +
     `${MOBILE_DEMO_MARKER} Passagem fictícia para demonstração de recebimento.`;
   return {

@@ -212,7 +212,7 @@ export function PassagemServicoModal({
     const textoFinal = texto.trim();
     if (!textoFinal) return null;
     if (!isCompleteDatePtBr(dataDe) || !isCompleteDatePtBr(dataPara)) return null;
-    const rotulo = modo === "sem" ? "Sem ocorrência" : "Com ocorrência";
+    const rotulo = modo === "sem" ? "Sem alterações" : "Com alterações";
     const dataSaida = dataDe.trim() || defaultDatePtBr.trim();
     const corpoComObs = mergeTextoPassagemComObservacoesAnteriores(textoFinal, items, dataSaida);
     return {
@@ -546,7 +546,7 @@ export function PassagemServicoModal({
                   onChange={() => escolherModo("sem")}
                 />
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-[hsl(var(--foreground))]">Sem ocorrência</span>
+                  <span className="block text-sm font-bold text-[hsl(var(--foreground))]">Sem alterações</span>
                   <span className="mt-0.5 block text-xs text-[hsl(var(--muted-foreground))]">
                     Texto padrão de passagem sem anormalidades (editável).
                   </span>
@@ -568,9 +568,9 @@ export function PassagemServicoModal({
                   onChange={() => escolherModo("com")}
                 />
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-[hsl(var(--foreground))]">Com ocorrência</span>
+                  <span className="block text-sm font-bold text-[hsl(var(--foreground))]">Com alterações</span>
                   <span className="mt-0.5 block text-xs text-[hsl(var(--muted-foreground))]">
-                    Campo livre para descrever a ocorrência.
+                    Campo livre para descrever as alterações.
                   </span>
                 </span>
               </label>
@@ -587,7 +587,7 @@ export function PassagemServicoModal({
                 rows={modo === "sem" ? 7 : 6}
                 placeholder={
                   modo === "com"
-                    ? "Descreva a ocorrência e as condições da passagem de serviço…"
+                    ? "Descreva as alterações e as condições da passagem de serviço…"
                     : undefined
                 }
                 className="w-full resize-y rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm leading-relaxed text-[hsl(var(--foreground))] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"

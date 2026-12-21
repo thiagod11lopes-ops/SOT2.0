@@ -8,6 +8,7 @@ import {
   isPassagemServicoTexto,
   listPassagensServicoDoDia,
   passagemServicoCorpoTexto,
+  stripBlocoObservacoesServico,
 } from "./passagemServico";
 import {
   nomesMotoristaVistoriaEquivalentes,
@@ -136,7 +137,20 @@ export function isoRangeForMonth(yyyyMm: string): { inicio: string; fim: string 
   };
 }
 
-const PASSAGEM_COM_OCORRENCIA_RE = /^\s*\[Passagem de serviço\s*[—-]\s*Com ocorrência/i;
+/** Marca «Com alterações» (ou «Com ocorrência», nome antigo) no cabeçalho da passagem. */
+const PASSAGEM_COM_ALTERACOES_RE = /^\s*\[Passagem de serviço\s*[—-]\s*Com (?:alterações|ocorrência)/i;
+
+function normalizarTextoComparacao(s: string): string {
+  return s.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * Texto da passagem sem o bloco automático «Observações do serviço do dia (…)»
+ * (vem do recebimento anterior; não é alteração registada na passagem).
+ */
+function corpoAlteracaoDaPassagem(texto: string): string {
+  return stripBlocoObservacoesServico(passagemServicoCorpoTexto(texto) || texto).trim();
+}
 
 function isoOfDataSaida(raw: string): string {
   const pt = normalizeLegacyDateToPtBr((raw ?? "").trim());
@@ -178,6 +192,11 @@ export function buildRelatorioServico(args: {
   departures: readonly DepartureRecord[];
   assignments: readonly VistoriaAssignment[];
   inspections: readonly VistoriaInspection[];
+  /**
+   * Textos padrão da passagem (atual e de fábrica). Uma passagem cujo texto difere
+   * de todos eles conta como «com alterações», mesmo sem a marca no cabeçalho.
+   */
+  textosPadraoPassagem?: readonly string[];
   agora?: Date;
 }): RelatorioServicoDados | null {
   const dias = listIsoDaysInRange(args.inicioIso, args.fimIso);
@@ -186,6 +205,9 @@ export function buildRelatorioServico(args: {
   const hojeIso = isoFromDate(agora);
   const diasSet = new Set(dias);
   const bundle = args.bundle ?? null;
+  const padroes = (args.textosPadraoPassagem ?? [])
+    .map((t) => normalizarTextoComparacao(t))
+    .filter(Boolean);
 
   const resumo = new Map<string, RelatorioResumoMotorista>();
   const resumoDe = (nome: string): RelatorioResumoMotorista => {
@@ -221,12 +243,18 @@ export function buildRelatorioServico(args: {
     for (const p of passagens) {
       if (isPassagemNaoPassadaTexto(p.texto)) continue;
       passagensRegistadas += 1;
-      if (PASSAGEM_COM_OCORRENCIA_RE.test(p.texto)) {
+      const corpo = corpoAlteracaoDaPassagem(p.texto);
+      const marcada = PASSAGEM_COM_ALTERACOES_RE.test(p.texto);
+      const diferenteDoPadrao =
+        padroes.length > 0 &&
+        corpo.length > 0 &&
+        !padroes.includes(normalizarTextoComparacao(corpo));
+      if (marcada || diferenteDoPadrao) {
         alteracoes.push({
           dataDe,
           dataPara,
           motorista: (p.motorista ?? "").trim() || "—",
-          texto: (passagemServicoCorpoTexto(p.texto) || p.texto).trim(),
+          texto: corpo || "—",
         });
       }
     }
