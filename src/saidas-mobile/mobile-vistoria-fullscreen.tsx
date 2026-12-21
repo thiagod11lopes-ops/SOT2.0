@@ -20,6 +20,7 @@ import {
   primeiroLabelAnotacoesSemObservacao,
   findLatestInspectionForFormPrefill,
   segmentarObservacaoAdmin,
+  inspectionContaComoVistoriaDoDia,
   VIATURA_LOCALIZACAO_OPCOES,
   type ViaturaLocalizacao,
   normalizeDriverKey,
@@ -416,6 +417,7 @@ export function MobileVistoriaFullscreen({
     if (demoMode) return false;
     return inspections.some(
       (i) =>
+        inspectionContaComoVistoriaDoDia(i) &&
         i.inspectionDate === selectedDate &&
         i.viatura.trim() === viatura.trim(),
     );

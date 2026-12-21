@@ -1,6 +1,7 @@
 import { listMotoristasComServicoOuRotinaNoDia } from "./detalheServicoDayMarkers";
 import type { DetalheServicoBundle } from "./detalheServicoBundle";
 import {
+  inspectionContaComoVistoriaDoDia,
   normalizeDriverKey,
   resolveViaturasParaMotoristaEscalaNoDia,
   type VistoriaAssignment,
@@ -68,7 +69,7 @@ export function getVistoriaCalendarDayTintForIso(
     for (const v of vtrs) {
       totalPlacas++;
       const ok = inspections.some(
-        (i) => i.inspectionDate === iso && i.viatura.trim() === v.trim(),
+        (i) => inspectionContaComoVistoriaDoDia(i) && i.inspectionDate === iso && i.viatura.trim() === v.trim(),
       );
       if (ok) placasVistoriadas++;
     }
@@ -124,7 +125,7 @@ export function listMotoristasServicoComStatusVistoria(
         viaturas: vtrs.map((placa) => ({
           placa,
           vistoriada: inspections.some(
-            (i) => i.inspectionDate === iso && i.viatura.trim() === placa.trim(),
+            (i) => inspectionContaComoVistoriaDoDia(i) && i.inspectionDate === iso && i.viatura.trim() === placa.trim(),
           ),
         })),
       };
@@ -203,7 +204,7 @@ export function listPendenciasVistoriaEscalaSComPlacas(
     const nao: string[] = [];
     for (const v of vtrs) {
       const ok = inspections.some(
-        (i) => i.inspectionDate === iso && i.viatura.trim() === v.trim(),
+        (i) => inspectionContaComoVistoriaDoDia(i) && i.inspectionDate === iso && i.viatura.trim() === v.trim(),
       );
       if (!ok) nao.push(v.trim());
     }

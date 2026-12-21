@@ -12,6 +12,7 @@ import {
   resolvePassagemPapelEscala,
 } from "./passagemServico";
 import {
+  inspectionContaComoVistoriaDoDia,
   nomesMotoristaVistoriaEquivalentes,
   normalizeDriverKey,
   resolveViaturasParaMotoristaEscalaNoDia,
@@ -171,6 +172,7 @@ export function resolveMobileMotoristaPendencias(args: {
         (v) =>
           !args.inspections.some(
             (i) =>
+              inspectionContaComoVistoriaDoDia(i) &&
               i.inspectionDate === isoPara &&
               nomesMotoristaVistoriaEquivalentes(i.motorista, motorista) &&
               i.viatura.trim() === v.trim(),

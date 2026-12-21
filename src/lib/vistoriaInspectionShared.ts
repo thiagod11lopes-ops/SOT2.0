@@ -68,6 +68,11 @@ export type VistoriaInspection = {
   rubricaAdministrativa?: string;
   /** Gravada na vista mobile (após rubrica e confirmar). Usado para listar na Situação das VTR. */
   origemMobile?: boolean;
+  /**
+   * Alteração registada pelo motorista na passagem de serviço ou numa ocorrência de saída.
+   * Aparece em Situação das VTR, mas NÃO conta como a vistoria completa do dia.
+   */
+  origemOcorrencia?: boolean;
   /** Vistoria de origem usada no pré-preenchimento (fluxo administrativo). */
   prefillSourceInspectionId?: string;
   /** Motorista da vistoria comum anterior (exibição na Situação das VTR). */
@@ -79,6 +84,11 @@ export type VistoriaInspection = {
   /** Por item: texto mantido normal + trecho editado na administrativa (itálico na UI). */
   observacaoSegmentacaoAdmin?: Partial<Record<ChecklistKey, { plain: string; italic: string }>>;
 };
+
+/** False para alterações registadas por passagem/ocorrência de saída (não são a vistoria completa do dia). */
+export function inspectionContaComoVistoriaDoDia(i: Pick<VistoriaInspection, "origemOcorrencia">): boolean {
+  return i.origemOcorrencia !== true;
+}
 
 export const ASSIGNMENTS_STORAGE_KEY = "sot_vistoria_assignments_v1";
 export const INSPECTIONS_STORAGE_KEY = "sot_vistoria_inspections_v1";
@@ -621,6 +631,7 @@ function mapStoredInspectionItem(item: VistoriaInspection): VistoriaInspection {
     rubricaAdministrativa?: unknown;
     rubrica?: unknown;
     origemMobile?: unknown;
+    origemOcorrencia?: unknown;
     prefillSourceInspectionId?: unknown;
     prefillMotorista?: unknown;
     prefillInspectionDate?: unknown;
@@ -664,6 +675,7 @@ function mapStoredInspectionItem(item: VistoriaInspection): VistoriaInspection {
     rubricaAdministrativa:
       typeof meta.rubricaAdministrativa === "string" ? meta.rubricaAdministrativa : undefined,
     origemMobile: meta.origemMobile === true ? true : undefined,
+    origemOcorrencia: meta.origemOcorrencia === true ? true : undefined,
     prefillSourceInspectionId:
       typeof meta.prefillSourceInspectionId === "string" ? meta.prefillSourceInspectionId : undefined,
     prefillMotorista: typeof meta.prefillMotorista === "string" ? meta.prefillMotorista : undefined,
@@ -782,6 +794,11 @@ export async function appendVistoriaInspectionFromOcorrenciaVtr(args: {
   checklistKey: ChecklistKey;
   observacao: string;
   rubricaDataUrl: string;
+  /**
+   * Quando true, a vistoria gravada é só a alteração (passagem/ocorrência de saída) e não
+   * conta como a vistoria completa do dia do motorista. Padrão: false (comportamento antigo).
+   */
+  apenasAlteracao?: boolean;
 }): Promise<string> {
   const motorista = args.motorista.trim();
   const viatura = args.viatura.trim();
@@ -837,6 +854,7 @@ export async function appendVistoriaInspectionFromOcorrenciaVtr(args: {
     createdAt: Date.now(),
     rubrica: rubricaStored,
     origemMobile: true,
+    ...(args.apenasAlteracao ? { origemOcorrencia: true } : {}),
   };
 
   await appendVistoriaInspection(inspection);

@@ -11,6 +11,7 @@ import {
   stripBlocoObservacoesServico,
 } from "./passagemServico";
 import {
+  inspectionContaComoVistoriaDoDia,
   nomesMotoristaVistoriaEquivalentes,
   normalizeDriverKey,
   resolveViaturasParaMotoristaEscalaNoDia,
@@ -347,6 +348,7 @@ export function buildRelatorioServico(args: {
           (v) =>
             !args.inspections.some(
               (i) =>
+                inspectionContaComoVistoriaDoDia(i) &&
                 i.inspectionDate === iso &&
                 nomesMotoristaVistoriaEquivalentes(i.motorista, nome) &&
                 i.viatura.trim() === v.trim(),

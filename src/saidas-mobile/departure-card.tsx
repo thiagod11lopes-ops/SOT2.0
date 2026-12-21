@@ -984,6 +984,7 @@ export function DepartureCard({
           record={record}
           onSave={handleSalvarOcorrencias}
           alignAboveBottomTabs
+          motoristaLogado={(loadActiveMobileMotorista() ?? "").trim() || null}
         />
       ) : null}
 

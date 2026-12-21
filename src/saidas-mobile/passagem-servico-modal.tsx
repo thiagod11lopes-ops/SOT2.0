@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { mergeViaturasCatalog, useCatalogItems } from "../context/catalog-items-context";
 import { useDetalheServico } from "../context/detalhe-servico-context";
 import { useUnlinkedOccurrences } from "../context/unlinked-occurrences-context";
 import {
@@ -27,7 +28,10 @@ import {
   tituloObservacoesServicoDoDia,
   type PassagemPapelEscala,
 } from "../lib/passagemServico";
+import { labelItemVistoria, registrarAlteracaoVistoriaDoMotorista } from "../lib/ocorrenciaVistoria";
 import { isRubricaImageDataUrl } from "../lib/rubricaDrawing";
+import type { ChecklistKey } from "../lib/vistoriaInspectionShared";
+import { OcorrenciaVistoriaItemSelect } from "../components/ocorrencia-vistoria-item-select";
 import {
   buildDemoPassagemTexto,
   buildDemoPassagemVirtual,
@@ -77,10 +81,13 @@ export function PassagemServicoModal({
   const foraEscalaTitleId = useId();
   const rubricaTitleId = useId();
   const textId = useId();
+  const viaturaVistoriaId = useId();
   const obsRecebimentoId = useId();
   const dataDeId = useId();
   const dataParaId = useId();
   const { bundle } = useDetalheServico();
+  const { items: catalogItems } = useCatalogItems();
+  const viaturasVistoria = useMemo(() => mergeViaturasCatalog(catalogItems), [catalogItems]);
   const { items, addUnlinkedOccurrence, replaceUnlinkedOccurrences, addRecebimentoRubricaAPassagens } =
     useUnlinkedOccurrences();
   const { textoPadrao: passagemTextoPadrao } = usePassagemTextoPadrao();
@@ -102,6 +109,8 @@ export function PassagemServicoModal({
   );
   const [observacaoRecebimento, setObservacaoRecebimento] = useState("");
   const [gravandoRubrica, setGravandoRubrica] = useState(false);
+  const [viaturaVistoria, setViaturaVistoria] = useState("");
+  const [itemVistoria, setItemVistoria] = useState<ChecklistKey | "">("");
   const rubricaPadRef = useRef<RubricaSignaturePadHandle>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -123,6 +132,8 @@ export function PassagemServicoModal({
     setPendingPayload(null);
     setPassagensRecebimento([]);
     setObservacaoRecebimento("");
+    setViaturaVistoria("");
+    setItemVistoria("");
     setEscolhaOpen(false);
     setForaEscalaOpen(false);
     setFluxo(null);
@@ -214,7 +225,11 @@ export function PassagemServicoModal({
     if (!isCompleteDatePtBr(dataDe) || !isCompleteDatePtBr(dataPara)) return null;
     const rotulo = modo === "sem" ? "Sem alterações" : "Com alterações";
     const dataSaida = dataDe.trim() || defaultDatePtBr.trim();
-    const corpoComObs = mergeTextoPassagemComObservacoesAnteriores(textoFinal, items, dataSaida);
+    const textoComItem =
+      modo === "com" && itemVistoria && viaturaVistoria
+        ? `[${labelItemVistoria(itemVistoria)} — ${viaturaVistoria}] ${textoFinal}`
+        : textoFinal;
+    const corpoComObs = mergeTextoPassagemComObservacoesAnteriores(textoComItem, items, dataSaida);
     return {
       dataSaida,
       tipo: "Ambulância",
@@ -233,6 +248,16 @@ export function PassagemServicoModal({
   }
 
   function confirmarPassagem() {
+    if (modo === "com" && demoKind !== "passagem") {
+      if (!viaturaVistoria) {
+        window.alert("Escolha a viatura a que se refere a alteração.");
+        return;
+      }
+      if (!itemVistoria) {
+        window.alert("Escolha o item da vistoria (Lanternagem, Elétrica, etc.).");
+        return;
+      }
+    }
     const payload = buildPayload();
     if (!payload) return;
     if (demoKind === "passagem") {
@@ -317,6 +342,31 @@ export function PassagemServicoModal({
       const payload = pendingPayload ?? buildPayload();
       if (!payload) return;
       const args = { ...payload, rubrica: dataUrl };
+      if (modo === "com") {
+        if (!motoristaNome || !viaturaVistoria || !itemVistoria) {
+          window.alert("Identifique o motorista, a viatura e o item da vistoria antes de confirmar.");
+          return;
+        }
+        try {
+          // Alteração vai também para a vistoria, em nome do motorista que passa o serviço.
+          await registrarAlteracaoVistoriaDoMotorista({
+            motorista: motoristaNome,
+            viatura: viaturaVistoria,
+            dataPtBr: payload.dataSaida,
+            checklistKey: itemVistoria,
+            observacao: texto.trim(),
+            rubricaDataUrl: dataUrl,
+          });
+        } catch (e) {
+          console.error("[SOT] Gravar alteração da passagem na vistoria:", e);
+          window.alert(
+            e instanceof Error
+              ? e.message
+              : "Não foi possível gravar a alteração na vistoria. Tente novamente.",
+          );
+          return;
+        }
+      }
       if (pendingReplaceIds.length > 0) {
         await replaceUnlinkedOccurrences(pendingReplaceIds, args);
       } else {
@@ -575,6 +625,38 @@ export function PassagemServicoModal({
                 </span>
               </label>
             </fieldset>
+
+            {modo === "com" ? (
+              <div className="space-y-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/25 px-3 py-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor={viaturaVistoriaId}
+                    className="text-sm font-medium text-[hsl(var(--foreground))]"
+                  >
+                    Viatura (obrigatório)
+                  </label>
+                  <select
+                    id={viaturaVistoriaId}
+                    value={viaturaVistoria}
+                    onChange={(e) => setViaturaVistoria(e.target.value)}
+                    className="h-10 w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"
+                  >
+                    <option value="">— Selecionar —</option>
+                    {viaturasVistoria.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <OcorrenciaVistoriaItemSelect
+                  value={itemVistoria}
+                  onChange={setItemVistoria}
+                  label="Item da vistoria (obrigatório)"
+                  hint="A alteração vai também para a vistoria em seu nome, neste item (não substitui a vistoria completa do dia)."
+                />
+              </div>
+            ) : null}
 
             <div className="space-y-1.5">
               <label htmlFor={textId} className="text-sm font-semibold text-[hsl(var(--foreground))]">
