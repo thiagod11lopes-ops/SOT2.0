@@ -150,6 +150,16 @@ export function DepartureOcorrenciasModal({
               Texto livre associado a esta saída. Aparece abaixo da linha no PDF gerado (Gerar PDF / Enviar), com rubrica
               ao lado.
             </p>
+            {exigeItemVistoria ? (
+              <div className="mt-4">
+                <OcorrenciaVistoriaItemSelect
+                  value={itemKey}
+                  onChange={setItemKey}
+                  label="Item da vistoria (obrigatório)"
+                  hint={`Viatura ${placaVistoria}. Vai também para a vistoria em nome de ${motoristaVistoria}, como alteração neste item (não substitui a vistoria completa do dia).`}
+                />
+              </div>
+            ) : null}
             <label htmlFor={textId} className="mt-4 block text-sm font-medium text-[hsl(var(--foreground))]">
               Descrição da ocorrência
             </label>
@@ -161,16 +171,6 @@ export function DepartureOcorrenciasModal({
               className="mt-1.5 w-full resize-y rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm text-[hsl(var(--foreground))] shadow-sm placeholder:text-[hsl(var(--muted-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
               placeholder="Descreva a ocorrência…"
             />
-            {exigeItemVistoria ? (
-              <div className="mt-4">
-                <OcorrenciaVistoriaItemSelect
-                  value={itemKey}
-                  onChange={setItemKey}
-                  label="Item da vistoria (obrigatório)"
-                  hint={`Viatura ${placaVistoria}. Vai também para a vistoria em nome de ${motoristaVistoria}, como alteração neste item (não substitui a vistoria completa do dia).`}
-                />
-              </div>
-            ) : null}
             <div className="mt-6 flex flex-wrap justify-end gap-2">
               <Button type="button" onClick={fechar}>
                 Cancelar
