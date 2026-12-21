@@ -81,6 +81,7 @@ import { useDriverActiveLocations } from "../hooks/useDriverActiveLocations";
 import { cn } from "../lib/utils";
 import { SettingsAppearanceSection } from "./settings-appearance-section";
 import { SettingsGestorSection } from "./settings-gestor-section";
+import { SettingsRelatorioServico } from "./settings-relatorio-servico";
 import { SettingsVistoriaClearCalendarModal } from "./settings-vistoria-clear-calendar-modal";
 import { DesktopDriverLocationsMapHeaderButton } from "./desktop-driver-locations-map";
 import { Button } from "./ui/button";
@@ -102,7 +103,7 @@ const SETTINGS_SECTIONS = [
   { id: "settings-sync", label: "Modo de sincronização" },
   { id: "settings-senha-km", label: "Senha — KM e chegada" },
   { id: "settings-saidas", label: "Saídas" },
-  { id: "settings-passagem-texto", label: "Passagem de serviço — texto" },
+  { id: "settings-passagem-texto", label: "Relatório de Serviço" },
   { id: "settings-email-pdf", label: "E-mail do relatório PDF" },
   { id: "settings-alarmes", label: "Alarmes" },
   { id: "settings-mobile-motoristas", label: "Mobile — e-mail motoristas" },
@@ -351,6 +352,7 @@ export function SettingsPage() {
   const [kmSenhaNova, setKmSenhaNova] = useState("");
   const [kmSenhaConfirm, setKmSenhaConfirm] = useState("");
   const [activeSectionId, setActiveSectionId] = useState<string>(SETTINGS_SECTIONS[0].id);
+  const [relatorioServicoTab, setRelatorioServicoTab] = useState<"texto" | "relatorio">("texto");
   const settingsSections = isGestor
     ? [{ id: "settings-gestor", label: "Gestor" }, ...SETTINGS_SECTIONS]
     : SETTINGS_SECTIONS;
@@ -1297,8 +1299,34 @@ export function SettingsPage() {
                     id="settings-heading-passagem-texto"
                     className="text-base font-semibold text-[hsl(var(--foreground))]"
                   >
-                    Passagem de serviço — texto padrão
+                    Relatório de Serviço
                   </h3>
+                  <div className="flex flex-wrap gap-2" role="tablist" aria-label="Relatório de Serviço">
+                    <Button
+                      type="button"
+                      role="tab"
+                      aria-selected={relatorioServicoTab === "texto"}
+                      variant={relatorioServicoTab === "texto" ? "default" : "outline"}
+                      onClick={() => setRelatorioServicoTab("texto")}
+                    >
+                      Passagem de serviço — texto
+                    </Button>
+                    <Button
+                      type="button"
+                      role="tab"
+                      aria-selected={relatorioServicoTab === "relatorio"}
+                      variant={relatorioServicoTab === "relatorio" ? "default" : "outline"}
+                      onClick={() => setRelatorioServicoTab("relatorio")}
+                    >
+                      Relatório
+                    </Button>
+                  </div>
+                  {relatorioServicoTab === "relatorio" ? <SettingsRelatorioServico /> : null}
+                  {relatorioServicoTab === "texto" ? (
+                    <>
+                  <h4 className="text-sm font-semibold text-[hsl(var(--foreground))]">
+                    Passagem de serviço — texto padrão
+                  </h4>
                   <p className="text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
                     Texto usado no mobile quando o motorista escolhe{" "}
                     <strong>passagem sem ocorrência</strong>. Pode editar e guardar; o valor sincroniza com a
@@ -1354,6 +1382,8 @@ export function SettingsPage() {
                       </Button>
                     </div>
                   </div>
+                    </>
+                  ) : null}
                 </section>
               ) : null}
 
