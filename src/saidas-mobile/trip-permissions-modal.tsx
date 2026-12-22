@@ -126,7 +126,7 @@ export function TripPermissionsModal({
       }}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-2xl"
+        className="max-h-[calc(var(--vv-h,100dvh)-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3">
@@ -227,7 +227,7 @@ export function TripPermissionsModal({
 
         {erro ? <p className="mt-3 text-sm text-red-500">{erro}</p> : null}
 
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-5 flex flex-col gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-5 py-3 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" className="min-h-11 rounded-xl" disabled={locked} onClick={onCancel}>
             Cancelar
           </Button>

@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import type { DepartureRecord } from "../types/departure";
 import { cn } from "../lib/utils";
 import { MOBILE_MODAL_ABOVE_BOTTOM_TABS_OVERLAY_CLASS } from "../saidas-mobile/mobileModalOverlayClass";
@@ -117,7 +118,7 @@ export function DepartureOcorrenciasModal({
     onOpenChange(false);
   }
 
-  return (
+  return createPortal(
     <div
       className={cn(
         alignAboveBottomTabs
@@ -137,7 +138,12 @@ export function DepartureOcorrenciasModal({
       }}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-2xl"
+        className={cn(
+          "w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-2xl",
+          alignAboveBottomTabs
+            ? "max-h-[calc(var(--vv-h,100dvh)-7rem-var(--safe-bottom,0px))]"
+            : "max-h-[calc(var(--vv-h,100dvh)-2rem)]",
+        )}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h2 id={titleId} className="text-lg font-semibold text-[hsl(var(--foreground))]">
@@ -171,7 +177,7 @@ export function DepartureOcorrenciasModal({
               className="mt-1.5 w-full resize-y rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm text-[hsl(var(--foreground))] shadow-sm placeholder:text-[hsl(var(--muted-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
               placeholder="Descreva a ocorrência…"
             />
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-6 flex flex-wrap justify-end gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-5 py-3">
               <Button type="button" onClick={fechar}>
                 Cancelar
               </Button>
@@ -198,6 +204,7 @@ export function DepartureOcorrenciasModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

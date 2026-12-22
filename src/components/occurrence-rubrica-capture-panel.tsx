@@ -48,7 +48,7 @@ export function OccurrenceRubricaCapturePanel({
         initialDataUrl={initialRubrica}
         motoristaLabel={motoristaLabel}
       />
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-5 py-3">
         <ReuseLastRubricaButton
           motorista={motoristaLabel}
           onLoad={(url) => rubricaPadRef.current?.loadDataUrl(url)}

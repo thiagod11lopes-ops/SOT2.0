@@ -239,7 +239,7 @@ export function DepartureOcorrenciasCreateModal({
       }}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-2xl"
+        className="max-h-[calc(var(--vv-h,100dvh)-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h2 id={titleId} className="text-lg font-semibold text-[hsl(var(--foreground))]">
@@ -364,7 +364,7 @@ export function DepartureOcorrenciasCreateModal({
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-6 flex flex-wrap justify-end gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-5 py-3">
               <Button type="button" onClick={() => setStep("tipo")}>
                 Voltar
               </Button>

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CarFront, ChevronDown, ChevronUp, ClipboardList, Signature } from "lucide-react";
 import { DepartureOcorrenciasModal } from "../components/departure-ocorrencias-modal";
 import { DepartureOccurrenceLinesList } from "../components/departure-occurrence-line";
@@ -988,9 +989,9 @@ export function DepartureCard({
         />
       ) : null}
 
-      {rubricaModalOpen ? (
+      {rubricaModalOpen ? createPortal(
         <div
-          className={cn(MOBILE_MODAL_OVERLAY_CLASS, "z-[500]")}
+          className={cn(MOBILE_MODAL_OVERLAY_CLASS, "z-[1500]")}
           role="dialog"
           aria-modal="true"
           aria-labelledby={rubricaTitleId}
@@ -1014,7 +1015,7 @@ export function DepartureCard({
               initialDataUrl={isRubricaImageDataUrl(record.rubrica) ? record.rubrica : null}
               motoristaLabel={loadActiveMobileMotorista()}
             />
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-4 flex flex-wrap justify-end gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3">
               <ReuseLastRubricaButton
                 motorista={loadActiveMobileMotorista()}
                 className="min-h-11 rounded-xl font-medium"
@@ -1039,12 +1040,13 @@ export function DepartureCard({
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
 
-      {oficinaConfirmModalOpen ? (
+      {oficinaConfirmModalOpen ? createPortal(
         <div
-          className={cn(MOBILE_MODAL_OVERLAY_CLASS, "z-[520] items-center pt-12")}
+          className={cn(MOBILE_MODAL_OVERLAY_CLASS, "z-[1500] items-center pt-12")}
           role="dialog"
           aria-modal="true"
           onMouseDown={(e) => {
@@ -1077,7 +1079,8 @@ export function DepartureCard({
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
 
       {iniciarAvisosOpen && iniciarAvisosPlaca ? (
