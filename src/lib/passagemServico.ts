@@ -400,8 +400,16 @@ export function isPassagemChecklistVigente(isoDe: string): boolean {
  */
 export const BLOQUEIO_EDICAO_SAIDAS_POR_PASSAGEM_DESDE_ISO = "2026-12-02";
 
+/**
+ * Interruptor do bloqueio. Desligado: ninguém é bloqueado; a passagem e o
+ * recebimento (inclusive com ressalva) continuam a ser registados no sistema.
+ */
+export const BLOQUEIO_EDICAO_SAIDAS_POR_PASSAGEM_HABILITADO = false;
+
 /** True quando a data do dia «Para» (dia das saídas) já está no regime de bloqueio. */
 export function isBloqueioEdicaoSaidasPorPassagemAtivo(dataParaPtBr: string): boolean {
+  // Bloqueio desativado: a passagem/recebimento fica apenas registada; todos podem editar.
+  if (!BLOQUEIO_EDICAO_SAIDAS_POR_PASSAGEM_HABILITADO) return false;
   const iso = ptBrToIsoDate(normalizeLegacyDateToPtBr(dataParaPtBr.trim()));
   if (!iso) return false;
   return iso >= BLOQUEIO_EDICAO_SAIDAS_POR_PASSAGEM_DESDE_ISO;
