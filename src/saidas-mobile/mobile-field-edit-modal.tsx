@@ -138,7 +138,7 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
       }}
     >
       <div
-        className="flex max-h-[min(92vh,640px)] w-full max-w-lg flex-col rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl"
+        className="flex max-h-[min(calc(var(--vv-h,100dvh)-1.5rem),640px)] w-full max-w-lg flex-col rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 border-b border-[hsl(var(--border))] px-4 py-4 sm:px-5">
@@ -213,17 +213,17 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
           )}
         </div>
 
-        <div className="shrink-0 flex flex-col gap-2 border-t border-[hsl(var(--border))] px-4 py-4 sm:flex-row sm:justify-end sm:px-5">
+        <div className="shrink-0 flex flex-row gap-2 border-t border-[hsl(var(--border))] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:justify-end sm:px-5">
           <Button
             type="button"
-            className="min-h-12 w-full rounded-xl text-base font-semibold text-black sm:w-auto sm:min-w-[7rem]"
+            className="min-h-12 flex-1 rounded-xl text-base font-semibold text-black sm:w-auto sm:min-w-[7rem] sm:flex-none"
             onClick={handleConfirm}
           >
             OK
           </Button>
           <Button
             type="button"
-            className="min-h-12 w-full rounded-xl text-base font-medium text-black sm:w-auto sm:min-w-[7rem]"
+            className="min-h-12 flex-1 rounded-xl text-base font-medium text-black sm:w-auto sm:min-w-[7rem] sm:flex-none"
             onClick={handleCancel}
           >
             Cancelar

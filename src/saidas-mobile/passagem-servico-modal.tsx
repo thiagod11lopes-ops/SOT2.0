@@ -506,7 +506,7 @@ export function PassagemServicoModal({
       ) : null}
 
       {fluxo === "passagem" ? (
-        <div className="flex max-h-[min(88vh,40rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl">
+        <div className="flex max-h-[min(calc(var(--vv-h,100dvh)-2rem),40rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl">
           <div className="shrink-0 border-b border-[hsl(var(--border))] px-4 py-3">
             <h2 id={titleId} className="text-base font-semibold text-[hsl(var(--foreground))]">
               Passagem de serviço
@@ -715,7 +715,7 @@ export function PassagemServicoModal({
       ) : null}
 
       {fluxo === "recebimento" ? (
-        <div className="flex max-h-[min(88vh,40rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl">
+        <div className="flex max-h-[min(calc(var(--vv-h,100dvh)-2rem),40rem)] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl">
           <div className="shrink-0 border-b border-[hsl(var(--border))] px-4 py-3">
             <h2 className="text-base font-semibold text-[hsl(var(--foreground))]">Recebimento de serviço</h2>
             <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
@@ -868,7 +868,7 @@ export function PassagemServicoModal({
           }}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
+            className="max-h-[calc(var(--vv-h,100dvh)-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <h2 id={rubricaTitleId} className="mb-3 text-lg font-semibold text-[hsl(var(--foreground))]">

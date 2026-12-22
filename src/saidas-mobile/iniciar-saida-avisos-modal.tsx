@@ -34,7 +34,7 @@ export function IniciarSaidaAvisosModal({
       }}
     >
       <div
-        className="flex max-h-[min(88vh,36rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-amber-500/40 bg-[hsl(var(--card))] shadow-2xl"
+        className="flex max-h-[min(calc(var(--vv-h,100dvh)-3rem),36rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-amber-500/40 bg-[hsl(var(--card))] shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 border-b border-[hsl(var(--border))] px-4 py-3">

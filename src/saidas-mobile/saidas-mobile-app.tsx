@@ -7,6 +7,7 @@ import { SaidasLayout } from "./saidas-layout";
 import { SaidasMobileFilterDateProvider, useSaidasMobileFilterDate } from "./saidas-mobile-filter-date-context";
 import { SaidasPage } from "./saidas-page";
 import { LocationRequestHost } from "./location-request-host";
+import { installVisualViewportVars } from "./visualViewportVars";
 import { useMobileLoadingOverlay } from "./mobile-loading-context";
 import { useDepartures } from "../context/departures-context";
 
@@ -49,6 +50,7 @@ function SaidasMobileRoutes() {
 /** Vista mobile das saídas — mesmo IndexedDB que o resto do SOT (usa HashRouter: #/saidas/...). */
 export function SaidasMobileApp() {
   useEffect(() => subscribeMobileDriverTrackingConfig(), []);
+  useEffect(() => installVisualViewportVars(), []);
   useEffect(() => {
     /** Garante que o SW (definido em public/sw-mobile-push.js) é registado mesmo sem push subscription, para que o navegador trate este shell como PWA instalável. */
     void ensureMobilePushServiceWorkerRegistered();

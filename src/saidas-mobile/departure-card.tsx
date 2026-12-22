@@ -999,7 +999,7 @@ export function DepartureCard({
           }}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
+            className="max-h-[calc(var(--vv-h,100dvh)-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <h2 id={rubricaTitleId} className="mb-3 text-lg font-semibold text-[hsl(var(--foreground))]">

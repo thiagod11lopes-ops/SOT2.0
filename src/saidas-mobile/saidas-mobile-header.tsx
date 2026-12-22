@@ -251,7 +251,7 @@ export function SaidasMobileHeader({
           }}
         >
           <div
-            className="flex max-h-[min(32rem,78vh)] w-full max-w-sm flex-col rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
+            className="flex max-h-[min(32rem,calc(var(--vv-h,100dvh)-2rem))] w-full max-w-sm flex-col rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <h2

@@ -88,7 +88,7 @@ export function SaidasMobileDetalheServicoModal({ open, onOpenChange, filterDate
         }}
       >
         <div
-          className="flex max-h-[min(92vh,720px)] w-full max-w-lg flex-col rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl sm:max-w-xl"
+          className="flex max-h-[min(calc(var(--vv-h,100dvh)-1.5rem),720px)] w-full max-w-lg flex-col rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl sm:max-w-xl"
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div className="shrink-0 border-b border-[hsl(var(--border))] px-5 py-4">

@@ -336,7 +336,7 @@ export const RubricaSignaturePad = forwardRef<RubricaSignaturePadHandle, Props>(
       <div
         className={cn(
           "flex w-full flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-white",
-          !(className?.includes("h-") || className?.includes("min-h")) ? "h-[min(40vh,14rem)]" : "min-h-0",
+          !(className?.includes("h-") || className?.includes("min-h")) ? "h-[min(40dvh,14rem)]" : "min-h-0",
           className,
         )}
       >

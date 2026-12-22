@@ -1221,7 +1221,7 @@ export function MobileVistoriaFullscreen({
           }}
         >
           <div
-            className="max-h-[min(90dvh,720px)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
+            className="max-h-[min(calc(var(--vv-h,100dvh)-2rem),720px)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-2xl"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <h2 id={rubricaTitleId} className="mb-2 text-lg font-semibold text-[hsl(var(--foreground))]">

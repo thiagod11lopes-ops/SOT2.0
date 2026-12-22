@@ -123,7 +123,7 @@ export function DepartureOcorrenciasModal({
         alignAboveBottomTabs
           ? cn(MOBILE_MODAL_ABOVE_BOTTOM_TABS_OVERLAY_CLASS, "z-[500]")
           : cn(
-              "pointer-events-auto fixed inset-0 flex justify-center bg-black/55 p-4",
+              "pointer-events-auto fixed left-0 right-0 top-[var(--vv-top,0px)] h-[var(--vv-h,100dvh)] flex justify-center bg-black/55 p-4",
               alignTop
                 ? "z-[500] items-start pt-[max(1rem,env(safe-area-inset-top,0px))]"
                 : "z-[290] items-end sm:items-center",
