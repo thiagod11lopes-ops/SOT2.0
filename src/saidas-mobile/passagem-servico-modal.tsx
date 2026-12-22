@@ -517,7 +517,7 @@ export function PassagemServicoModal({
             </p>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+          <div className="sot-modal-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
             <div className="space-y-2">
               <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Data da passagem</p>
               <div className="grid grid-cols-2 gap-3">
@@ -698,7 +698,7 @@ export function PassagemServicoModal({
             ) : null}
           </div>
 
-          <div className="flex shrink-0 gap-2 border-t border-[hsl(var(--border))] px-4 py-3">
+          <div className="sot-modal-footer flex shrink-0 gap-2 bg-[hsl(var(--card))] border-t border-[hsl(var(--border))] px-4 py-3">
             <Button type="button" variant="outline" className="flex-1" onClick={fechar}>
               Cancelar
             </Button>
@@ -724,7 +724,7 @@ export function PassagemServicoModal({
             </p>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+          <div className="sot-modal-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
             <p className="text-xs text-[hsl(var(--muted-foreground))]">
               Período: <span className="font-mono text-[hsl(var(--foreground))]">{dataDe || "—"}</span>
               {" → "}
@@ -795,7 +795,7 @@ export function PassagemServicoModal({
             )}
           </div>
 
-          <div className="flex shrink-0 gap-2 border-t border-[hsl(var(--border))] px-4 py-3">
+          <div className="sot-modal-footer flex shrink-0 gap-2 bg-[hsl(var(--card))] border-t border-[hsl(var(--border))] px-4 py-3">
             <Button type="button" variant="outline" className="flex-1" onClick={fechar}>
               Fechar
             </Button>

@@ -50,7 +50,7 @@ export function IniciarSaidaAvisosModal({
             {ocorrencias.length > 0 ? " e ocorrências ainda não canceladas nesta VTR" : ""}.
           </p>
         </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        <div className="sot-modal-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
           {marcarItems.length > 0 ? (
             <section className="space-y-2">
               <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Estado das Viaturas (MARCAR)</p>
@@ -90,7 +90,7 @@ export function IniciarSaidaAvisosModal({
             </section>
           ) : null}
         </div>
-        <div className="flex shrink-0 gap-2 border-t border-[hsl(var(--border))] px-4 py-3">
+        <div className="sot-modal-footer flex shrink-0 gap-2 bg-[hsl(var(--card))] border-t border-[hsl(var(--border))] px-4 py-3">
           <Button type="button" variant="outline" className="flex-1" onClick={onCancel}>
             Voltar
           </Button>

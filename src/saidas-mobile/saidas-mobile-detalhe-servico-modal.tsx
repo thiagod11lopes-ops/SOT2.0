@@ -121,7 +121,7 @@ export function SaidasMobileDetalheServicoModal({ open, onOpenChange, filterDate
             </p>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+          <div className="sot-modal-scroll min-h-0 flex-1 overflow-y-auto px-5 py-3">
             {loading ? null : fullDetail ? (
               !dateOk ? (
                 <p className="text-sm text-[hsl(var(--muted-foreground))]">Data inválida para mostrar a tabela.</p>
@@ -192,7 +192,7 @@ export function SaidasMobileDetalheServicoModal({ open, onOpenChange, filterDate
             )}
           </div>
 
-          <div className="shrink-0 flex flex-col gap-2 border-t border-[hsl(var(--border))] px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="sot-modal-footer shrink-0 flex flex-col gap-2 rounded-b-2xl bg-[hsl(var(--card))] border-t border-[hsl(var(--border))] px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center">
             {fullDetail ? (
               <Button type="button" className="w-full font-medium sm:w-auto" onClick={() => setFullDetail(false)}>
                 Voltar ao resumo

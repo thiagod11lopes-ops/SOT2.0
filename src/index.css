@@ -2603,3 +2603,26 @@ html.siad-mobile-shell #root {
 .ambulance-siren-flash {
   animation: ambulance-siren-flash 0.8s linear infinite;
 }
+
+/* Modais mobile (iPhone): rodapé OK/Cancelar sempre acima dos campos rolados. */
+.sot-modal-scroll {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sot-modal-footer {
+  position: relative;
+  z-index: 10;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+}
+
+/* Evita zoom automático do iOS ao focar campos (< 16px), que empurra o rodapé dos modais. */
+html.saidas-mobile-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.saidas-mobile-shell select,
+html.saidas-mobile-shell textarea {
+  font-size: 16px;
+}

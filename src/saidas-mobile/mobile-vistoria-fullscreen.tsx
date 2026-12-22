@@ -820,7 +820,7 @@ export function MobileVistoriaFullscreen({
     <>
       <div
         className={cn(
-          "fixed inset-0 z-[500] flex justify-center bg-black/50 px-3 backdrop-blur-[2px] min-[480px]:px-4",
+          "fixed left-0 right-0 top-[var(--vv-top,0px)] z-[500] flex h-[var(--vv-h,100dvh)] justify-center bg-black/50 px-3 backdrop-blur-[2px] min-[480px]:px-4",
           modalStackObscuresMain ? "pointer-events-none" : "pointer-events-auto",
         )}
         role="dialog"
@@ -867,7 +867,7 @@ export function MobileVistoriaFullscreen({
           ) : null}
 
           {view === "list" ? (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 min-[480px]:px-4">
+          <div className="sot-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 min-[480px]:px-4">
             {!calendarReady ? (
               <div className="mb-4 rounded-2xl border border-[hsl(var(--primary))]/35 bg-[hsl(var(--primary))]/8 p-3">
                 <div className="flex items-center gap-3">
@@ -1027,7 +1027,7 @@ export function MobileVistoriaFullscreen({
             )}
           </div>
           ) : view === "adminViatura" ? (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 min-[480px]:px-4">
+          <div className="sot-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 min-[480px]:px-4">
             <p className="mb-3 text-sm leading-snug text-[hsl(var(--muted-foreground))]">
               Vistoria avulsa: não exige <strong>S</strong> no Detalhe de Serviço. Escolha a viatura e abra o
               formulário para o vistoriador indicado.
@@ -1074,7 +1074,7 @@ export function MobileVistoriaFullscreen({
           </div>
           ) : (
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-2 min-[480px]:px-4">
+            <div className="sot-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-2 min-[480px]:px-4">
             <button
               type="button"
               className="mb-3 text-sm font-medium text-[hsl(var(--primary))] underline-offset-2 active:underline"
@@ -1175,7 +1175,7 @@ export function MobileVistoriaFullscreen({
             </div>
 
             <div
-              className="flex shrink-0 gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--background))]/95 px-3 py-3 backdrop-blur-md min-[480px]:px-4"
+              className="sot-modal-footer flex shrink-0 gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-3 min-[480px]:px-4"
               style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))" }}
             >
               <Button

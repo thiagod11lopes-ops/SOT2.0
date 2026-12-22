@@ -157,7 +157,7 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
           </p>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+        <div className="sot-modal-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
           {props.variant === "input" ? (
             <input
               ref={inputRef}
@@ -213,7 +213,7 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
           )}
         </div>
 
-        <div className="shrink-0 flex flex-row gap-2 border-t border-[hsl(var(--border))] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:justify-end sm:px-5">
+        <div className="sot-modal-footer shrink-0 flex flex-row gap-2 bg-[hsl(var(--card))] border-t border-[hsl(var(--border))] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:justify-end sm:px-5">
           <Button
             type="button"
             className="min-h-12 flex-1 rounded-xl text-base font-semibold text-black sm:w-auto sm:min-w-[7rem] sm:flex-none"
