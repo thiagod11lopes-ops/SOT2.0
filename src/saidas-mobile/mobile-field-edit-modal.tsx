@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Button } from "../components/ui/button";
 import { normalize24hTime, normalize24hTimeWithCaret } from "../lib/timeInput";
 import { cn } from "../lib/utils";
@@ -82,8 +82,8 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
 
   const { onOpenChange, title, onConfirm, transform } = props;
 
-  function handleConfirm() {
-    const next = transform ? transform(draft) : draft;
+  function handleConfirm(value: string = draft) {
+    const next = transform ? transform(value) : value;
     onConfirm(next);
     onOpenChange(false);
   }
@@ -127,12 +127,20 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
         })()
       : [];
 
-  return (
+  const isSelect = props.variant === "select";
+
+  /**
+   * Portal no `body` + z-index acima de tudo (barra inferior, cartões, outros modais).
+   * O overlay ocupa só a área visível (`--vv-h` / `--vv-top`), portanto o cartão fica
+   * sempre acima do teclado virtual, ancorado ao topo dessa área.
+   */
+  return createPortal(
     <div
-      className={cn(MOBILE_MODAL_OVERLAY_CLASS, "z-[500] p-3 sm:p-4")}
+      className={cn(MOBILE_MODAL_OVERLAY_CLASS, "z-[1500] p-3 sm:p-4")}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
+      onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) handleCancel();
       }}
@@ -151,6 +159,8 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
                 Formato <span className="font-mono font-semibold text-[hsl(var(--foreground))]">HH:MM</span> em 24 horas
                 (00:00–23:59). Toque em OK para guardar ou Cancelar para fechar sem alterar.
               </>
+            ) : isSelect ? (
+              "Toque numa opção para preencher o campo."
             ) : (
               "Toque em OK para guardar ou Cancelar para fechar sem alterar."
             )}
@@ -179,6 +189,12 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
               placeholder={isTime24h ? "HH:MM" : undefined}
               autoComplete="off"
               enterKeyHint="done"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleConfirm();
+                }
+              }}
               className={cn(
                 "min-h-[3.75rem] w-full rounded-xl border-2 border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 text-2xl text-[hsl(var(--foreground))] outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--ring))]/35",
                 (props.mono || isTime24h) && "font-mono tabular-nums tracking-tight",
@@ -193,7 +209,10 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
                   ? draft
                   : ""
               }
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                handleConfirm(e.target.value);
+              }}
               autoComplete="off"
               size={Math.min(12, Math.max(4, selectOptionsList.length + (orphan ? 2 : 1)))}
               className="min-h-[12rem] w-full rounded-xl border-2 border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-lg text-[hsl(var(--foreground))] outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--ring))]/35"
@@ -213,24 +232,27 @@ export function MobileFieldEditModal(props: MobileFieldEditModalProps) {
           )}
         </div>
 
-        <div className="sot-modal-footer shrink-0 flex flex-row gap-2 bg-[hsl(var(--card))] border-t border-[hsl(var(--border))] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:justify-end sm:px-5">
-          <Button
-            type="button"
-            className="min-h-12 flex-1 rounded-xl text-base font-semibold text-black sm:w-auto sm:min-w-[7rem] sm:flex-none"
-            onClick={handleConfirm}
-          >
-            OK
-          </Button>
-          <Button
-            type="button"
-            className="min-h-12 flex-1 rounded-xl text-base font-medium text-black sm:w-auto sm:min-w-[7rem] sm:flex-none"
-            onClick={handleCancel}
-          >
-            Cancelar
-          </Button>
-        </div>
+        {isSelect ? null : (
+          <div className="sot-modal-footer flex shrink-0 flex-row gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 sm:justify-end sm:px-5">
+            <Button
+              type="button"
+              className="min-h-12 flex-1 rounded-xl text-base font-semibold text-black sm:w-auto sm:min-w-[7rem] sm:flex-none"
+              onClick={() => handleConfirm()}
+            >
+              OK
+            </Button>
+            <Button
+              type="button"
+              className="min-h-12 flex-1 rounded-xl text-base font-medium text-black sm:w-auto sm:min-w-[7rem] sm:flex-none"
+              onClick={handleCancel}
+            >
+              Cancelar
+            </Button>
+          </div>
+        )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
